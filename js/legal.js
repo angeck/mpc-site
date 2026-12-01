@@ -9,7 +9,7 @@ import { BRAND, IS_PROD } from '../config.js';
 const LIEU = IS_PROD ? 'France, à Paris' : 'Irlande';
 import { esc } from './core.js';
 
-export const LEGAL = { version: '1.14', date: '23 novembre 2026' }; // 1.14 (bêta 1.7.2) : toutes les pages légales alignées sur les bêtas 1.7.0 et 1.7.1 (version courte, conditions 1.4) ; 1.13 (bêta 1.7.1) : groupe d'équipe commun d'une entente (n° 78), joueur en prêt (n° 293) ; 1.12 (bêta 1.7.0) : signalement d'un problème (n° 292), contact du coach dans la convocation (n° 295) ; 1.11 (bêta 1.6.0) : équipe en entente vue des deux clubs (n° 78)
+export const LEGAL = { version: '1.21', date: '1er décembre 2026' }; // 1.21 (bêta 1.9.7) : la demande de test crée aussi une fiche dans le suivi commercial de mypocketclub. // 1.20 (bêta 1.9.2) : demande de test sur la page d'accueil ; vitrine : s'inscrire au club depuis sa vitrine. // 1.19 (bêta 1.9.1) : demande de création de logo. // 1.18 (bêta 1.9.0, conditions 1.7) : n° 311 à 313, vitrine publique du club (ce qui y est montré, formulaires « Venir faire un essai » et « Écrire au club », 3 mois), article 7 « Vitrine du club », conditions renumérotées ; 1.17 (bêta 1.8.0, conditions 1.6) : n° 298, e-mail au président de l'autre club pour chaque prêt (contact saisi, « Prénom N. », durée) ; n° 300, rappel au coach ; 1.16 (bêta 1.7.3, conditions 1.5) : articles « Ententes entre clubs » (5) et « Prêts de joueurs » (6), conditions renumérotées ; 1.15 (bêta 1.7.3) : société et adresse de Supabase, durée des rendez-vous, réponses et scores (Gaël, 24 novembre) ; 1.14 (bêta 1.7.2) : toutes les pages légales alignées sur les bêtas 1.7.0 et 1.7.1 (version courte, conditions 1.4) ; 1.13 (bêta 1.7.1) : groupe d'équipe commun d'une entente (n° 78), joueur en prêt (n° 293) ; 1.12 (bêta 1.7.0) : signalement d'un problème (n° 292), contact du coach dans la convocation (n° 295) ; 1.11 (bêta 1.6.0) : équipe en entente vue des deux clubs (n° 78)
 const C = BRAND.contact;
 
 // Petit format de texte : « ## » titre de carte, « - » puce, « | a | b | » ligne de tableau, **gras**, lien mailto pour l'adresse de contact.
@@ -39,7 +39,7 @@ Contact : ${C}
 Directeur de la publication : Gaël Raveneau.
 ## Hébergement
 - Pages de l'application : GitHub Pages, GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.
-- Base de données et fichiers : Supabase, Inc. ; les données sont stockées dans l'Union européenne (${LIEU}).
+- Base de données et fichiers : Supabase Pte. Ltd., 65 Chulia Street #38-02/03, OCBC Centre, Singapour 049513 ; les données sont stockées dans l'Union européenne (${LIEU}).
 - Nom de domaine : OVH SAS, 2 rue Kellermann, 59100 Roubaix, France.
 ## Version de test
 Le service est fourni gratuitement pendant le test. Il peut évoluer, être interrompu ou comporter des erreurs. Merci de nous les signaler à ${C}.
@@ -62,7 +62,8 @@ const SHORT = `
 - La vie du club : réponses aux rendez-vous, présences (avec l'heure d'arrivée), scores des matchs, messages et groupes, missions de bénévole, heures des coachs, signalements d'un problème lors d'un rendez-vous (matériel, ou comportement d'un joueur de l'équipe).
 - Licence et cotisation : état de la licence, cotisation, remise éventuelle, versements notés, attestations de paiement ; visibles du bureau, et du parent ou du joueur majeur pour sa propre fiche.
 - Vos réglages : équipes suivies, notifications sur chaque appareil, avancée du guide « Pour bien démarrer ».
-- Renforts, ententes et prêts : le fait qu'un joueur renforce une autre équipe de son club (avec l'accord de sa famille) ; pour une équipe en entente, le club d'origine du joueur ; le prêt d'un joueur à un autre club, ou venu d'un autre club, pour la saison.
+- Renforts, ententes et prêts : le fait qu'un joueur renforce une autre équipe de son club (avec l'accord de sa famille) ; pour une équipe en entente, le club d'origine du joueur ; le prêt d'un joueur à un autre club, ou venu d'un autre club, pour la saison ; si l'autre club n'utilise pas mypocketclub, le prénom, le nom et l'e-mail de son président, saisis par le club pour le prévenir.
+- Vitrine du club : si votre club l'active, une page publique montre son nom, son blason, ses équipes (nom, catégorie, nombre de joueurs), ses créneaux d'entraînement et ses gymnases, ses matchs à domicile et ses textes. Jamais le nom ni la photo d'un joueur, jamais une coordonnée. Les résultats ne sont visibles qu'avec un compte. Une personne qui demande un essai ou écrit au club par cette page laisse son nom, un moyen de la recontacter, son message et, pour un essai, l'année de naissance du joueur (jamais son nom) : la demande va à la personne choisie par le club et est effacée après 3 mois.
 - Jamais d'information médicale. Merci de ne pas en écrire dans l'application.
 ## Pour quoi faire ?
 Organiser la vie du club : agenda, présences, convocations, messages, cotisations. Rien d'autre : pas de publicité, pas de revente, pas de profilage.
@@ -85,9 +86,9 @@ Deux accords sont facultatifs, et vous pouvez les retirer à tout moment dans «
 - Présences : rendues anonymes après une saison. Messages : 2 saisons.
 - Appareils de connexion : effacés après 12 mois sans usage.
 - Attestations de paiement : jusqu'à la fin de la saison.
-- Prêt d'un joueur : la saison du prêt.
+- Prêt d'un joueur : la saison du prêt. Prénom, nom et e-mail du président de l'autre club : effacés à la fin du prêt ou de la saison.
 ## Où sont vos données ?
-Dans l'Union européenne (${LIEU}), chez Supabase. Les e-mails sont envoyés par Resend, les pages sont servies par GitHub et la vérification « vous n'êtes pas un robot » est faite par Cloudflare, trois sociétés américaines liées par un contrat de protection des données ; le nom de domaine est chez OVH, en France. Les notifications passent par le service de votre navigateur (Google, Apple ou Mozilla), chiffrées. Quand un coach prépare le schéma d'un exercice avec l'IA, le texte de l'exercice est envoyé à Anthropic (États-Unis), jamais un nom ni une donnée de joueur.
+Dans l'Union européenne (${LIEU}), chez Supabase (société de Singapour, liée par un contrat de protection des données). Les e-mails sont envoyés par Resend, les pages sont servies par GitHub et la vérification « vous n'êtes pas un robot » est faite par Cloudflare, trois sociétés américaines liées par un contrat de protection des données ; le nom de domaine est chez OVH, en France. Les notifications passent par le service de votre navigateur (Google, Apple ou Mozilla), chiffrées. Quand un coach prépare le schéma d'un exercice avec l'IA, le texte de l'exercice est envoyé à Anthropic (États-Unis), jamais un nom ni une donnée de joueur.
 Le bouton micro utilise la dictée de votre navigateur : sur Chrome et Samsung Internet, votre voix est transformée en texte par Google ; sur Safari, par Apple. mypocketclub ne reçoit que le texte, jamais le son. Évitez de dicter le nom d'un joueur.
 ## Vos droits
 Vous pouvez demander à voir vos données, les corriger, les effacer, en obtenir une copie ou vous opposer à un usage. Écrivez à ${C} : réponse sous un mois. Si la demande concerne les données gérées par votre club, nous la lui transmettons. Vous pouvez aussi saisir la CNIL (cnil.fr).`;
@@ -111,13 +112,17 @@ Contact pour toute question : ${C}.
 - **Entraîneurs** : heures, taux horaire et montants, visibles du président et de la trésorerie.
 - **Licence et cotisation** : état de la licence, cotisation, remise éventuelle, versements notés, demandes d'attestation de paiement ; visibles du bureau, et du parent ou du joueur majeur pour sa propre fiche (c'est là qu'il demande une attestation).
 - **Attestations de paiement** : demande (nom du demandeur), attestation délivrée en PDF, signature en image de la personne qui la délivre (gardée avec son compte) ; coordonnées, numéro SIRET ou RNA et cachet du club, réglés par le président.
-- **Renforts, ententes et prêts** : le fait qu'un joueur renforce une autre équipe de son club, avec la réponse de sa famille ; pour une équipe en entente, le club d'origine du joueur et le contact du club partenaire ; le prêt d'un joueur (club d'accueil ou d'origine, saison).
+- **Renforts, ententes et prêts** : le fait qu'un joueur renforce une autre équipe de son club, avec la réponse de sa famille ; pour une équipe en entente, le club d'origine du joueur et le contact du club partenaire ; le prêt d'un joueur (club d'accueil ou d'origine, saison) ; si l'autre club n'utilise pas mypocketclub, le prénom, le nom et l'e-mail de son président, saisis par le club, et l'état de l'e-mail qui le prévient.
 - **Contact du coach pour les convocations** : ce que chaque coach choisit de montrer (téléphone, SMS, e-mail, ou rien).
 - **Abonnement du club** : nombre de joueurs, statut et montant, visibles du président du club et de mypocketclub.
 - **Exercices préparés avec l'IA** : date, club, compte et coût de chaque demande, pour suivre la dépense ; jamais le texte de l'exercice.
 - **E-mails envoyés** : type, club, date et réussite de chaque envoi, pour respecter les limites d'envoi ; jamais l'adresse ni le contenu. Une adresse qui s'est désinscrite est gardée sous forme d'empreinte, pour ne plus jamais y écrire.
 - **Gymnases du club** : nom et adresse des salles, saisis par le président, visibles des membres du club pour remplir le lieu des rendez-vous à domicile. Toucher une adresse ouvre l'application de cartes de votre appareil (Plans, Google Maps…), qui reçoit alors cette adresse.
 - **Recommandations** : quand une personne recommande mypocketclub à un dirigeant de son club, nous gardons seulement l'empreinte de l'adresse du dirigeant (pour ne jamais lui écrire deux fois), jamais l'adresse, ni le prénom ou le club saisis.
+- **Vitrine du club** : si le club l'active, une page publique (mypocketclub.fr/nom-du-club) montre ce que le club choisit : nom, blason et couleurs, ville, équipes (nom, catégorie, nombre de joueurs, « On recrute » ou « Complet »), créneaux d'entraînement (sauf ceux que le club cache), gymnases, matchs à domicile à venir, textes (présentation, tarifs, pièces à fournir, palmarès, partenaires, liens vers ses réseaux). Jamais le nom ni la photo d'un joueur, jamais une coordonnée d'un membre. Les derniers résultats ne sont montrés qu'aux personnes connectées. Pendant la version de test, la page est cachée des moteurs de recherche. Depuis la vitrine, une personne peut créer son compte et demander à rejoindre le club, comme depuis la recherche : un supporteur est accepté tout de suite, les autres profils sont validés par le club.
+- **Demandes reçues par la vitrine** : la personne qui demande un essai ou écrit au club donne son nom, un téléphone ou un e-mail pour la réponse, son message, et pour un essai l'équipe visée et l'année de naissance du joueur (jamais son nom). La demande va, dans mypocketclub et par e-mail, à la personne choisie par le président (par défaut : le contact licences pour un essai, le président pour un message). L'adresse IP est vérifiée par l'anti-robots Cloudflare Turnstile et gardée sous forme d'empreinte pour limiter les abus.
+- **Demande de création de logo** : quand le président la fait, son texte et ses pièces jointes (logos, couleurs, captures ; jamais de photo d'enfant) partent par e-mail à mypocketclub, qui crée le logo ; mypocketclub garde le texte, le nom des fichiers et la date.
+- **Demande de test** : sur la page d'accueil de mypocketclub, la personne qui demande à tester l'application donne le nom de son club, le sport, son rôle au club et son adresse e-mail ; la demande part par e-mail à mypocketclub, qui y répond. Les mêmes informations (nom du club, sport, rôle, e-mail) ouvrent aussi une fiche « club à contacter » dans le suivi commercial de mypocketclub, pour vous recontacter ; si votre adresse y est déjà, la fiche existante est complétée. Pour limiter les abus, une empreinte de l'adresse IP est gardée avec la demande.
 - **Accords** : droit à l'image et e-mails d'information, avec leur date.
 - **Contenus que vous créez** : exercices, séances, tactiques (schémas de placement des coachs), annonces, fichiers joints.
 mypocketclub ne demande **aucune donnée de santé**. Seul le fait qu'un certificat a été fourni, oui ou non, peut être noté par le club. Merci de ne pas écrire d'information médicale dans l'application.
@@ -135,6 +140,8 @@ Les données viennent de vous, de votre club (qui peut vous inscrire ou inscrire
 | Montrer le téléphone ou l'e-mail d'un coach dans une convocation envoyée à un autre club | Le choix du coach, modifiable à tout moment |
 | Vous envoyer des e-mails d'information | Votre accord |
 | Préparer le schéma d'un exercice avec l'IA, à la demande d'un coach (seul le texte de l'exercice est envoyé, jamais un nom) | Intérêt légitime du club (outil d'entraînement) |
+| Répondre à une demande de test faite sur la page d'accueil | Mesures avant un contrat, à votre demande |
+| Recontacter le club qui a demandé un test (fiche du suivi commercial) | Intérêt légitime de mypocketclub (présenter son service à un club qui l'a demandé) |
 | Répondre à vos demandes et respecter nos obligations légales | Obligation légale |
 Vos données ne servent ni à de la publicité, ni à de la revente, ni à établir un profil de vous.
 ## 4. Qui peut voir vos données ?
@@ -147,8 +154,8 @@ Vos données ne servent ni à de la publicité, ni à de la revente, ni à étab
 - **Dans Messages**, chacun ne peut inviter dans un groupe que les personnes avec qui il a un lien : le bureau (tout le monde peut lui écrire), les coachs et les membres de son équipe ou de celle de son enfant, les autres coachs s'il est coach ; le bureau peut écrire à tout le club. Les noms apparaissent sous la forme « Prénom N. », sauf pour le bureau et le coach de l'équipe.
 - **Équipe en entente entre deux clubs** : une fois l'entente acceptée par les deux clubs, les membres de l'autre club qui font partie de l'équipe (joueurs, parents, coachs) voient l'équipe et ses rendez-vous, et y répondent. Un joueur de l'autre club leur apparaît sous la forme « Prénom N. ». Les coachs de l'équipe, des deux clubs, voient les joueurs de toute l'équipe ; le bureau du club qui porte l'équipe voit leurs fiches ; le bureau de l'autre club ne voit que les fiches de son club. Les licences et cotisations restent gérées par chaque club pour ses joueurs. Les coordonnées des familles de toute l'équipe sont visibles des coachs et du contact de l'équipe, des deux clubs. Le groupe d'échange de l'équipe (messages et sondages) peut réunir les membres de l'équipe des deux clubs ; il n'y a pas d'autres messages entre les deux clubs. Les deux clubs sont responsables ensemble de ces données ; l'entente cesse dès que le club qui porte l'équipe la retire.
 - **Signalement d'un problème** : depuis un rendez-vous, le coach de l'équipe, le directeur technique, le vice-président et le président peuvent signaler un problème matériel, ou un problème humain qui nomme un enfant de l'équipe. Un signalement n'est lu que par le coach de l'équipe, le directeur technique, le vice-président et le président. Il ne doit contenir aucune information médicale. La notification envoyée ne contient ni le texte, ni le nom de l'enfant.
-- **Joueur prêté ou en prêt** : le bureau ou le coach de l'équipe peut noter qu'un joueur est prêté à un autre club, ou qu'il vient en prêt d'un autre club, pour la saison. Si l'autre club utilise mypocketclub, son président en est prévenu, avec seulement le prénom et l'initiale du nom du joueur. Sinon, mypocketclub écrit au club, à l'adresse qu'il publie, un seul message (et au plus une relance), avec un lien pour refuser définitivement ; ce message ne nomme ni le joueur ni la personne qui a noté le prêt.
-- **Contact du coach dans la convocation** : la convocation envoyée aux clubs reçus donne le nom du coach de chaque équipe. Son téléphone ou son adresse e-mail n'y figurent que s'il l'a choisi dans « Mon compte » (rien par défaut) ; il peut changer d'avis à tout moment.
+- **Joueur prêté ou en prêt** : le bureau ou le coach de l'équipe peut noter qu'un joueur est prêté à un autre club, ou qu'il vient en prêt d'un autre club, pour la saison. Le président de l'autre club reçoit un seul e-mail par prêt (et une notification s'il utilise mypocketclub), avec seulement le prénom et l'initiale du nom du joueur, jamais le nom de la personne qui a noté le prêt. Si l'autre club n'utilise pas mypocketclub, le club saisit le prénom, le nom et l'e-mail de ce président ; l'e-mail lui dit d'où vient son adresse, combien de temps elle est gardée, et contient un lien pour ne plus rien recevoir. Ces e-mails sont limités à un par jour et par club (dix un jour par saison, accordé par mypocketclub).
+- **Contact du coach dans la convocation** : la convocation envoyée aux clubs reçus donne le nom du coach de chaque équipe. Son téléphone ou son adresse e-mail n'y figurent que s'il l'a choisi dans « Mon compte » (rien par défaut) ; il peut changer d'avis à tout moment. Tant qu'il n'a pas choisi, la personne qui prépare la convocation peut lui envoyer un rappel par notification (au plus un par jour), ou envoyer la convocation sans ses coordonnées : le rappel ne choisit jamais à sa place.
 - **Le président du club** voit les messages signalés dans les groupes du club, avec leur auteur ; il peut aussi retirer l'accès d'un joueur à son club.
 - **Le contact du club** choisit lui-même si son e-mail ou son téléphone est affiché aux personnes connectées.
 - **Une personne non connectée** ne voit que la liste des clubs.
@@ -175,8 +182,9 @@ Les e-mails nécessaires au service sont toujours envoyés : convocation, change
 | Message signalé | Gardé avec son signalement, visible du président du club, tant que le message existe |
 | Signalement d'un problème lors d'un rendez-vous | Durée en cours de décision (version de test) ; effacé avec le club |
 | Prêt d'un joueur | La saison du prêt, puis gardé avec la fiche du joueur |
+| Prénom, nom et e-mail du président de l'autre club, saisis pour un prêt | Jusqu'à la fin du prêt, au plus la fin de la saison |
 | Choix du coach pour les convocations | Tant que le coach le garde ; une convocation déjà envoyée garde ce qu'elle montrait |
-| Rendez-vous, réponses et scores | Gardés avec le club (version de test) ; une durée plus courte reste à fixer |
+| Rendez-vous, réponses et scores | La saison en cours et la saison suivante ; ensuite archivés avec le reste de la saison passée |
 | Présences | Rendues anonymes après 1 saison |
 | Messages et groupes | 2 saisons |
 | Appareils de connexion | Effacés après 12 mois sans usage |
@@ -190,7 +198,11 @@ Les e-mails nécessaires au service sont toujours envoyés : convocation, change
 | Journal des e-mails envoyés | 13 mois |
 | Empreinte d'une adresse désinscrite | Tant que le service existe, pour ne plus y écrire |
 | Empreinte d'une adresse recommandée | Tant que le service existe, pour ne jamais lui écrire deux fois |
-| Empreinte d'adresse IP | Environ 1 heure (recherche de club) ; 2 jours (recommandation) ; avec la demande d'ajout d'un club, tant qu'elle est gardée |
+| Empreinte d'adresse IP | Environ 1 heure (recherche de club) ; 2 jours (recommandation) ; avec la demande d'ajout d'un club, tant qu'elle est gardée ; avec une demande envoyée par la vitrine, 3 mois ; avec une demande de test, 1 an |
+| Demande reçue par la vitrine du club (essai, message) | 3 mois, puis effacée |
+| Demande de test (nom du club, sport, rôle, e-mail) | 1 an, puis effacée |
+| Fiche du suivi commercial créée par une demande de test | Tant que le club est en contact avec mypocketclub, et au plus 3 ans après le dernier échange ; effacée plus tôt sur simple demande |
+| Demande de création de logo (texte, nom des fichiers) | 1 an, puis effacée ; les pièces jointes ne sont pas gardées dans mypocketclub (seulement dans l'e-mail) |
 | Club supprimé | 90 jours de corbeille, données non consultées, puis effacement |
 | Adresse saisie pour inviter une personne (par exemple un parent) | Le lien d'invitation vaut 14 jours ; l'adresse est effacée après 30 jours |
 | Demande de conversation avec un mineur (qui la fait, le parent sollicité, sa réponse) | Effacée 30 jours après la réponse ou l'annulation |
@@ -229,7 +241,7 @@ mypocketclub peut écrire à un club pour se présenter. Il n'utilise pour cela 
 Trois autres façons de faire connaître mypocketclub existent :
 - **La recommandation.** Une personne peut saisir l'adresse e-mail d'un contact de son club qu'elle connaît. Un seul e-mail part, avec son prénom si elle choisit de le donner ; il permet de refuser tout nouvel envoi. Une adresse ne reçoit jamais deux recommandations, ni une recommandation si elle s'est désinscrite ou si elle a déjà un compte.
 - **La convocation.** Quand un club envoie une convocation par e-mail à un club qui n'utilise pas mypocketclub, une courte mention de mypocketclub figure en bas du message. L'adresse du destinataire n'est pas gardée.
-- **Le prêt d'un joueur.** Quand un club note qu'un joueur est prêté à un club qui n'utilise pas mypocketclub, ou qu'il en vient, mypocketclub peut écrire à ce club, avec les mêmes règles que ci-dessus (adresse publiée, un message et au plus une relance, refus définitif). Le message ne nomme ni le joueur ni la personne qui a noté le prêt.
+- **Le prêt d'un joueur** n'est pas du démarchage : l'e-mail envoyé au président de l'autre club l'informe du prêt, sans aucune publicité (voir « Qui peut voir vos données ? »). Il respecte la même liste de refus définitifs.
 ## 13. Modification de cette politique
 Toute modification importante vous est signalée dans l'application avant de s'appliquer. La version et la date figurent en tête de cette page.`;
 
@@ -250,15 +262,32 @@ Chaque club est créé par son président, dont la qualité est vérifiée par m
 - décide qui tient quelle fonction (bureau, entraîneurs, contacts, contact d'équipe) et retire les accès quand une personne quitte son rôle ;
 - est responsable des informations qu'il enregistre sur ses membres et de l'usage qu'il en fait ;
 - informe ses membres, et les parents des joueurs mineurs, qu'il utilise mypocketclub ;
-- reste seul organisateur de ses activités : entraînements, matchs, déplacements, événements, bénévolat. mypocketclub n'organise, n'encadre et n'assure aucune de ces activités ;
-- déclare avec exactitude les joueurs prêtés à un autre club ou venus en prêt d'un autre club : un joueur est compté par le club où il a signé sa licence ;
-- pour une équipe en entente, partage avec l'autre club, dans l'application, l'équipe, ses rendez-vous, son groupe d'échange et les coordonnées utiles aux coachs : les deux clubs en sont responsables ensemble.
-## 5. Protection des mineurs
+- reste seul organisateur de ses activités : entraînements, matchs, déplacements, événements, bénévolat. mypocketclub n'organise, n'encadre et n'assure aucune de ces activités.
+
+Les ententes avec un autre club, les prêts de joueurs et la vitrine du club ont leurs propres articles (5, 6 et 7).
+## 5. Ententes entre clubs
+- **Principe.** Une entente réunit, pour une équipe, des joueurs de deux clubs. Le club qui porte l'équipe la crée et invite l'autre club. L'entente n'existe que lorsque l'autre club l'a acceptée, et seulement pour cette équipe.
+- **Ce qui est partagé.** Une fois l'entente acceptée, les deux clubs voient l'équipe, ses rendez-vous et son groupe d'échange. Les coachs et le contact de l'équipe voient les noms et les coordonnées utiles des familles des deux clubs. Pour les autres personnes, un joueur de l'autre club apparaît sous la forme « Prénom N. ».
+- **Qui est responsable.** Chaque club reste responsable de ses joueurs, de leurs licences et de leurs cotisations. Les deux clubs sont responsables ensemble des données partagées pour l'équipe commune, et ne les utilisent que pour la vie de cette équipe.
+- **Qui accepte.** En acceptant une entente, la personne du club qui répond (le président ou le Directeur technique) accepte le présent article au nom de son club et s'engage à informer les familles concernées.
+- **Fin.** Le club qui porte l'équipe peut retirer l'entente à tout moment ; elle prend fin alors. Le club partenaire qui veut en sortir le demande au club porteur, ou à ${C}.
+- **Règles sportives.** mypocketclub ne remplace pas la convention d'entente que les deux clubs concluent entre eux et avec leur fédération : licences, engagements en compétition et règles sportives restent leur affaire.
+## 6. Prêts de joueurs
+- **Principe.** Le bureau ou le coach d'une équipe peut noter qu'un joueur est prêté à un autre club, ou qu'il vient en prêt d'un autre club, pour la saison en cours.
+- **Exactitude.** Le club déclare ces prêts avec exactitude. Un joueur est compté par le club où il a signé sa licence : un joueur prêté reste compté par son club, un joueur venu en prêt n'est pas compté par le club qui l'accueille.
+- **Prévenir l'autre club.** Le président de l'autre club reçoit un e-mail par prêt (et une notification s'il utilise mypocketclub), avec seulement le prénom et l'initiale du nom du joueur. Si l'autre club n'utilise pas mypocketclub, le club qui note le prêt saisit le prénom, le nom et l'e-mail de son président : il s'engage à saisir une adresse exacte, celle du président, qu'il a obtenue normalement. Ces e-mails sont limités à un par jour et par club, dix un jour par saison sur accord de mypocketclub.
+- **Pas de partage.** Un prêt ne crée ni groupe commun ni équipe partagée, et ne donne à l'autre club aucun accès aux informations du joueur.
+## 7. Vitrine du club
+- **Principe.** Le président peut activer la vitrine du club : une page publique, à l'adresse qu'il choisit, remplie avec ce que le club gère déjà dans mypocketclub. Le président et le responsable vitrine qu'il désigne choisissent ce qui s'y voit.
+- **Contenu.** Le club est responsable des textes, tarifs, liens et noms de partenaires qu'il publie. Il n'y publie ni nom, ni photo, ni coordonnée de personne. mypocketclub ne montre jamais le nom d'un joueur ni une coordonnée d'un membre sur cette page.
+- **Demandes reçues.** Les demandes d'essai et les messages envoyés par la page arrivent à la personne choisie par le président ; le club y répond lui-même et ne s'en sert que pour répondre. Elles sont effacées après 3 mois.
+- **Fin.** Le président peut couper la vitrine à tout moment ; la page n'est alors plus visible.
+## 8. Protection des mineurs
 - Les autres joueurs et parents voient les joueurs sous la forme « Prénom N. », sans coordonnées ni photo.
 - Un adulte ne peut pas échanger en privé avec un mineur. En dehors des groupes d'équipe, un parent de chaque mineur est présent dans la conversation. Dans un groupe d'équipe, y compris celui d'une équipe en entente, les parents inscrits du mineur sont ajoutés d'office. Il est interdit de contourner cette règle, dans l'application ou en invitant un mineur à poursuivre l'échange ailleurs.
 - Le droit à l'image est donné par les parents. Publier la photo d'un mineur sans cet accord est interdit.
 - Un jeune ne tient une mission de bénévole que si son parent l'a inscrit. Le club s'engage à ce qu'un adulte soit présent, et aucune mission où l'on manie de l'argent ne lui est confiée.
-## 6. Règles de conduite
+## 9. Règles de conduite
 Vous vous engagez à ne pas :
 - publier de contenu illégal, insultant, menaçant, discriminatoire, à caractère sexuel ou portant atteinte à la vie privée d'autrui ;
 - écrire d'information médicale sur une personne, y compris dans le signalement d'un problème ;
@@ -267,35 +296,35 @@ Vous vous engagez à ne pas :
 - vous faire passer pour une autre personne ou pour un club ;
 - tenter d'accéder à des données qui ne vous sont pas destinées, ni perturber le fonctionnement de l'application ;
 - extraire en masse les données de l'application.
-## 7. Vos contenus
+## 10. Vos contenus
 - **Ils restent à vous.** Vous gardez vos droits sur les messages, exercices, séances et fichiers que vous créez.
 - **Ce que vous autorisez.** Vous autorisez mypocketclub à les stocker et à les afficher aux personnes à qui vous les destinez, pour faire fonctionner l'application.
 - **Exercices partagés.** En partageant un exercice avec votre club ou avec tous les clubs, vous certifiez en être l'auteur ou avoir le droit de le partager, et vous accordez aux autres utilisateurs le droit gratuit et non exclusif de l'utiliser pour leurs entraînements. Vous pouvez le retirer à tout moment ; les séances déjà préparées par d'autres peuvent en garder une copie.
 - **Images créées avec une aide automatique.** Si l'application propose de générer une image ou une animation pour un exercice, vous restez responsable de l'exercice publié et vous vérifiez le résultat avant de le partager.
 - **Logo du club.** Le club certifie avoir le droit d'utiliser le logo qu'il importe.
-## 8. Signalement et retrait
+## 11. Signalement et retrait
 Tout contenu peut être signalé, dans l'application ou à ${C}. mypocketclub héberge les contenus des utilisateurs sans les lire à l'avance. Il retire rapidement ce qui lui est signalé et qui est manifestement illicite ou contraire à ces conditions, et peut en informer le président du club concerné. Dans un groupe, le président du club voit les messages signalés. Un problème signalé depuis un rendez-vous (matériel ou comportement d'un joueur) n'est lu que par le coach de l'équipe, le directeur technique, le vice-président et le président du club, qui décident de la suite.
-## 9. Données personnelles
+## 12. Données personnelles
 Le traitement de vos données est décrit dans la politique de confidentialité, accessible depuis l'application (« Vos données »).
-## 10. Suspension, suppression et fin
+## 13. Suspension, suppression et fin
 - **Par vous.** Vous pouvez quitter un profil, quitter un club ou supprimer votre compte à tout moment depuis « Mon compte ». Un compte supprimé reste 30 jours en corbeille, puis il est effacé.
 - **Par le club.** Un club peut retirer un membre ou une fonction.
 - **Par mypocketclub.** En cas de manquement à ces conditions, mypocketclub peut retirer un contenu, suspendre un compte ou le supprimer, après vous avoir prévenu, sauf urgence ou risque pour un mineur.
 - **Club non validé.** Un club dont le président n'est pas validé est prévenu de la date limite. Sans validation dans les 30 jours, le club est supprimé.
 - **Club supprimé.** Ses données restent 90 jours en corbeille, sans être consultées, puis elles sont effacées. Le président peut annuler la suppression pendant ce délai.
-## 11. Disponibilité et responsabilité
+## 14. Disponibilité et responsabilité
 mypocketclub fait ses meilleurs efforts pour que l'application fonctionne et pour protéger vos données, sans garantie de disponibilité permanente pendant le test. Il ne peut pas être tenu responsable :
 - des décisions et des activités du club, ni des informations que le club ou ses membres enregistrent ;
 - d'une absence ou d'un retard de notification : pour une information importante, le club garde un autre moyen de prévenir ses membres ;
 - d'une interruption due à un prestataire technique ou à votre connexion.
 Rien dans ces conditions ne limite les droits que la loi vous reconnaît.
-## 12. Propriété intellectuelle
+## 15. Propriété intellectuelle
 L'application, son nom, son logo, ses textes et son code appartiennent à leur éditeur. Tous droits réservés. Vous disposez d'un droit personnel d'utiliser l'application, sans pouvoir la copier, la revendre ni en réutiliser le contenu en dehors de la vie de votre club.
-## 13. Offres payantes
+## 16. Offres payantes
 L'application est gratuite pendant le test. Si une offre payante est proposée plus tard, elle fera l'objet de conditions séparées, acceptées par le club ou par la personne concernée. Deux gratuités sont prévues : un club qui s'inscrit est gratuit jusqu'à la fin de la saison en cours (une saison va du 1er juillet au 30 juin) ; une équipe est gratuite pendant une saison complète, de sa date de début à la même date l'année suivante (par exemple de décembre à décembre). Un soutien versé à un club par l'application ne sera jamais un don ouvrant droit à un reçu fiscal. Si un prix est fixé par joueur, chaque joueur n'est compté qu'une fois, par le club où il a signé sa licence : un joueur prêté à un autre club reste compté par son club ; un joueur venu en prêt n'est pas compté par le club qui l'accueille.
-## 14. Modification des conditions
+## 17. Modification des conditions
 Ces conditions peuvent évoluer. Une modification importante vous est présentée à votre connexion suivante, et votre accord vous est redemandé. La version et la date figurent en tête de cette page.
-## 15. Droit applicable et contact
+## 18. Droit applicable et contact
 Ces conditions sont soumises au droit français. Pour toute question ou réclamation : ${C}. Nous cherchons d'abord une solution amiable.`;
 
 // Pages : menu (sans id), « mentions », « donnees » (courte), « politique » (complète), « cgu »

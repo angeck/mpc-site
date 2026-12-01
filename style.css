@@ -61,7 +61,9 @@ a{color:var(--pc-action)}
 .splash .wordmark{font-size:52px}
 .bigsplash{min-height:100vh;min-height:100dvh;background:#11162E}
 html.ouv,html.ouv body{background:#11162E;color:#FFFFFF}
-.bigsplash .wordmark{font-size:min(14vw,92px)}
+.bigsplash .wordmark{font-size:min(12.5vw,92px)}
+/* bêta 1.7.3 · n° 288 : écran d'ouverture (chargement) et page avant la connexion : pas de colonne d'onglets, donc pas de marge à gauche ; logo au centre */
+@media (min-width:600px){html.ouv #app,#app:has(>.bigsplash){padding-left:0;max-width:800px}}
 .splash p{margin:0;color:var(--pc-texte-doux);font-size:17px}
 
 /* ---------- En-tête ---------- */
@@ -267,6 +269,8 @@ button.pill.armed{background:var(--pc-non-texte);color:var(--pc-papier)}
   .selbar{bottom:20px;padding-left:256px}
   /* n° 139 : en-tête réduite figée en haut, sur ordinateur seulement, quand le bloc bleu est sorti de l'écran */
   body.scrolled .hdmini{display:flex;position:fixed;top:0;z-index:8;left:calc(max(0px,50% - 520px) + 240px);right:max(0px,50% - 520px);align-items:center;gap:12px;padding:8px 20px;background:var(--pc-entete);color:var(--pc-entete-texte);border-radius:0 0 20px 20px;box-shadow:var(--pc-ombre)}
+  /* bêta 1.8.0 · n° 297 : la barre réduite suit la vraie largeur de la page : centrée 800 px sans colonne d'onglets (html.notb) */
+  html.notb body.scrolled .hdmini{left:max(0px,50% - 400px);right:max(0px,50% - 400px)}
   .hdmini .logo{flex:none;display:flex;align-items:center}
   .hdmini .wordmark,.hdmini .wordmark .club{color:inherit}
   .hdmini .wordmark .my{box-shadow:0 0 0 .035em var(--pc-encre)}
@@ -555,6 +559,9 @@ button.pill.armed{background:var(--pc-non-texte);color:var(--pc-papier)}
 @media (min-width:600px){.sttool{bottom:12px}}
 /* bêta 1.7.0 · n° 290 : le cercle apparaît à l'impact puis disparaît ; le ballon rapetisse et regrossit (vue de dessus) */
 .stbnc.anim{animation:stbnc .8s ease both}
+/* bêta 1.8.0 · n° 302 : lecture plus lente (glissement 1 s) ; les vignettes de la liste (.sthumb) gardent 0,8 s */
+[data-stp] .stsvg g[data-it]{transition-duration:1s!important}
+[data-stp] .stbnc.anim{animation-duration:1s}
 @keyframes stbnc{0%,40%{opacity:0}52%{opacity:1;stroke-width:3.5}75%,100%{opacity:0}}
 .stbz{transform-box:fill-box;transform-origin:center}
 @keyframes stbz{0%,100%{transform:scale(1)}50%{transform:scale(.6)}}
@@ -829,6 +836,9 @@ html.site-test body::after { content: 'TEST'; position: fixed; top: calc(env(saf
 @media (min-width:1200px){
   html.prov #app{max-width:1480px}
   html.prov .tb{left:max(0px,calc(50% - 740px))}
+  /* bêta 1.8.0 · n° 297 : pages larges (1480 px), avec ou sans la colonne d'onglets */
+  html.prov body.scrolled .hdmini{left:calc(max(0px,50% - 740px) + 240px);right:max(0px,50% - 740px)}
+  html.prov.notb body.scrolled .hdmini{left:max(0px,50% - 740px)}
   .idtop{flex-wrap:nowrap}
   .idfacts{width:480px;flex:none}
   .fgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -899,6 +909,13 @@ details[data-qui]>summary{font-weight:700}
 .ckt .cks.warn{color:var(--pc-attente-texte);font-weight:600}
 .ckt.hot{background:var(--pc-jaune);border-color:var(--pc-jaune);color:var(--pc-encre)}
 .ckt.hot .ckl,.ckt.hot .cks,.ckt.hot .ckn small{color:var(--pc-encre)}
+/* bêta 1.7.3 · n° 293 : tuile « Prêts de joueurs » coupée en deux couleurs (prêtés en bleu, en prêt en jaune) */
+.ckt.cksplit{cursor:default}
+.cksplit .ckhalf{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.cksplit .ckhalf>span{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-radius:12px}
+.cksplit .ckhalf .out{background:var(--pc-bleu-pale)}.cksplit .ckhalf .out .ckn{color:var(--pc-action)}
+.cksplit .ckhalf .in{background:var(--pc-jaune-pale)}.cksplit .ckhalf .in .ckn{color:var(--pc-attente-texte)}
+.cksplit .ckhalf .ckn{font-size:24px}
 .ckt:focus-visible{outline:3px solid var(--pc-action);outline-offset:2px}
 .ckpc{display:none}
 @media (min-width:960px){
@@ -1001,3 +1018,103 @@ body.dv-open{overflow:hidden}
 @media print{body.dv-open>*:not(.docview){display:none!important}body.dv-open .dv-bar{display:none}}
 /* bêta 1.5.1 · n° 284 : un relevé par équipe dans l'onglet Heures du bureau */
 .hstmt{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--pc-trait)}
+
+/* ---------- bêta 1.8.0 ---------- */
+/* n° 298 : état de l'e-mail du prêt sur la fiche du joueur */
+.loanmail{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-size:15px}
+.loanmail>span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.loanmail small{flex-basis:100%;color:var(--pc-texte-doux)}
+.loanmail.ok>span{color:var(--pc-oui-texte)}
+.loanmail.wait>span{color:var(--pc-attente-texte,var(--pc-texte-ecran))}
+/* n° 296 : thèmes de fêtes · couleurs des cartes de rendez-vous cochées (contraste 4,5:1 au moins, vérifié) */
+.ev.th-noel,.card.yellow.th-noel{background:#C8102E;color:#FFFFFF}
+.ev.th-galette,.card.yellow.th-galette{background:#E3A72F;color:#11162E}
+.ev.th-carnaval,.card.yellow.th-carnaval{background:#6A2FD6;color:#FFFFFF}
+.ev.th-stpatrick,.card.yellow.th-stpatrick{background:#157A3F;color:#FFFFFF}
+.ev[class*=" th-"] .s,.ev[class*=" th-"] .t{color:inherit}
+.card.yellow.th-noel *:not(.btn):not(.pill),.card.yellow.th-carnaval *:not(.btn):not(.pill),.card.yellow.th-stpatrick *:not(.btn):not(.pill){color:#FFFFFF!important}
+.card.yellow.th-noel .btn,.card.yellow.th-carnaval .btn,.card.yellow.th-stpatrick .btn{border-color:#FFFFFF;color:#FFFFFF}
+.card.yellow.th-noel .btn.main,.card.yellow.th-carnaval .btn.main,.card.yellow.th-stpatrick .btn.main,
+.card.yellow.th-noel .pair .yes,.card.yellow.th-carnaval .pair .yes,.card.yellow.th-stpatrick .pair .yes{background:#FFFFFF;border-color:#FFFFFF;color:#11162E}
+.card.yellow.th-noel .pair .no,.card.yellow.th-carnaval .pair .no,.card.yellow.th-stpatrick .pair .no{border-color:#FFFFFF;color:#FFFFFF}
+.ev.th-noel .btn,.ev.th-carnaval .btn,.ev.th-stpatrick .btn{border-color:#FFFFFF;color:#FFFFFF}
+.ev.th-noel .btn.main,.ev.th-carnaval .btn.main,.ev.th-stpatrick .btn.main,.ev.th-noel .pair .yes,.ev.th-carnaval .pair .yes,.ev.th-stpatrick .pair .yes{background:#FFFFFF;border-color:#FFFFFF;color:#11162E}
+.ev.th-noel .pair .no,.ev.th-carnaval .pair .no,.ev.th-stpatrick .pair .no{border-color:#FFFFFF;color:#FFFFFF;background:transparent}
+.hatb .hat{pointer-events:none}
+.fetebox b{color:var(--pc-texte-ecran)}
+.ev[class*=" th-"] .daybadge{background:#FFFFFF;color:#11162E}
+.ev[class*=" th-"] .daybadge span{color:#11162E}
+.ev[class*=" th-"] .btn:not(.main):not(.yes),.card.yellow[class*=" th-"] .btn:not(.main):not(.yes){background:transparent}
+.ev.th-galette .btn,.card.yellow.th-galette .btn{border-color:#11162E;color:#11162E}
+.ev[class*=" th-"] .pill{background:#FFFFFF;color:#11162E}
+/* bêta 1.8.2 · n° 304, 305 : gymnase des rencontres dans la convocation */
+.gymcard .gymrow{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--pc-bord,#D8DCEA)}
+.gymcard .gymrow:first-of-type{border-top:0}
+.gymcard .gymrow select,.gymcard .gymrow input{width:100%}
+
+/* ---------- bêta 1.9.2 : page d'entrée dans un navigateur (mini présentation), au thème de l'appareil ----------
+   Application installée : rien ne change (.ouvert sans .web, fond encre). */
+html.ouv:has(.ouvert.web),html.ouv:has(.ouvert.web) body{background:var(--pc-fond);color:var(--pc-texte-ecran)}
+@media (min-width:600px){html.ouv #app:has(>.ouvert.web){max-width:none}}
+#app:has(>.ouvert.web){max-width:none}
+.ouvert.web{background:var(--pc-fond);color:var(--pc-texte-ecran);overflow:visible}
+.ouvert.web::before{display:none}
+.ouvert.web .card{color:var(--pc-texte-ecran)}
+.ouvert.web .wordmark .pocket{color:var(--pc-texte-ecran)}.ouvert.web .wordmark .club{color:var(--pc-action)}
+.ouvert.web .btn.main{background:var(--pc-action);border-color:var(--pc-action);color:var(--pc-action-texte)}
+.ouvert.web .btn.link{color:var(--pc-action)}
+.ouvert.web .btn.link.jaune{color:var(--pc-texte-ecran);text-decoration:underline}
+.ouvert.web .btn.jaune,.ouvert.web a.btn{text-decoration:none}
+.ouvert.web .btn.jaune{background:var(--pc-jaune);border-color:var(--pc-jaune);color:var(--pc-encre);font-weight:700}
+.ouvert.web .legal-foot .btn.link{color:var(--pc-texte-doux)}.ouvert.web .legal-foot span{color:var(--pc-texte-doux)}
+.ouvert.web .note,.ouvert.web .empty{color:var(--pc-texte-doux)}
+.ouvert.web .note a{color:var(--pc-action)}
+.ouvert.web .jaune{color:inherit}
+.ouvert.web h1 .jaune{background:var(--pc-jaune);color:var(--pc-encre);border-radius:.2em;padding:0 .12em .06em;display:inline-block;transform:rotate(-2deg)}
+.pill.vit{background:var(--pc-oui-fond);color:var(--pc-oui-texte);white-space:nowrap}
+.wtop{width:100%;max-width:1200px;margin:0 auto;box-sizing:border-box;padding:calc(16px + env(safe-area-inset-top)) 20px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.wnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wlink{color:var(--pc-texte-doux);font-weight:500;text-decoration:none;padding:10px 8px}
+.whero{width:100%;max-width:1200px;margin:0 auto;box-sizing:border-box;padding:16px 20px 40px;display:flex;flex-direction:column;gap:28px}
+.wtxt{display:flex;flex-direction:column;gap:16px}
+.wkick{align-self:flex-start;background:var(--pc-bleu-pale);color:var(--pc-texte-ecran);font-weight:700;font-size:14px;border-radius:20px;padding:6px 14px}
+.wh1{margin:0;font-family:var(--pc-titre);font-weight:800;font-size:44px;line-height:1.03;letter-spacing:-.03em}
+.wlead{margin:0;font-size:18px;color:var(--pc-texte-doux)}
+.wsearch{background:var(--pc-papier);border:1px solid var(--pc-trait);border-radius:24px;padding:22px 20px;display:flex;flex-direction:column;gap:14px}
+.wsearch h2{margin:0;font-family:var(--pc-titre);font-weight:800;font-size:26px;letter-spacing:-.02em}
+.wsearch .card.lift{box-shadow:none;padding:0;background:none}
+.wsearch .stack .card{background:var(--pc-bleu-pale)}
+.wacct{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--pc-trait);padding-top:14px}
+.wpitch{background:var(--pc-papier);border-top:1px solid var(--pc-trait);border-bottom:1px solid var(--pc-trait)}
+.wpitch .win{width:100%;max-width:1200px;margin:0 auto;box-sizing:border-box;padding:36px 20px}
+.wpitch h2{margin:0 0 18px;font-family:var(--pc-titre);font-weight:800;font-size:28px;letter-spacing:-.02em}
+.wcards{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:14px}
+.wcards .card{background:var(--pc-fond);box-shadow:none;gap:8px}
+.wcards h3{margin:0;font-size:19px}.wcards p{margin:0;color:var(--pc-texte-doux);font-size:15px}
+.wtag{align-self:flex-start;background:var(--pc-jaune);color:var(--pc-encre);font-weight:700;font-size:13px;border-radius:20px;padding:3px 12px}
+.wband{display:flex;flex-direction:column;gap:14px;margin-top:18px;background:var(--pc-bleu-pale);border-radius:24px;padding:20px}
+.wband p{margin:0;font-size:17px}.wband .btn{align-self:flex-start;width:auto}
+.wfoot{width:100%;max-width:1200px;margin:0 auto;box-sizing:border-box;padding:24px 20px calc(32px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;text-align:center}
+@media (min-width:600px){
+  .wh1{font-size:56px}.wcards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wtop,.whero,.wfoot,.wpitch .win{padding-left:40px;padding-right:40px}
+  .wband{padding:20px 24px}
+  .wband{flex-direction:row;align-items:center;justify-content:space-between}
+  .wacct{flex-direction:row;align-items:center}.wacct .btn.main{width:auto;padding:10px 28px}
+}
+@media (min-width:960px){
+  .whero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px;align-items:start;padding-top:40px;padding-bottom:64px}
+  .wtxt{padding-top:24px}.wh1{font-size:68px}.wlead{font-size:20px}
+  .wcards{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .wsearch{padding:30px}
+  .wtxt .btns>.btn{flex:none;width:auto;padding:12px 26px}
+}
+@media (max-width:599px){.wnav .wlink{display:none}.wnav .btn.small{padding:6px 12px;font-size:14px}.wlogo .wordmark{font-size:24px!important}.wtxt .btns{flex-direction:column}}
+
+/* bêta 1.9.3 · n° 308 et 309 : graphique des quotas et carte de chaleur de l'audience (espace admin) */
+.qchart{width:100%;height:150px;display:block;margin:6px 0 4px}
+.hmwrap{overflow-x:auto;margin:6px 0}
+.hmgrid{display:grid;gap:2px;min-width:420px;align-items:center}
+.hmh{font-size:11px;color:var(--pc-texte-doux);text-align:center}
+.hmd{font-size:12px;color:var(--pc-texte-doux)}
+.hm{display:block;aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--pc-action) calc(var(--o) * 100%),var(--pc-bleu-pale))}

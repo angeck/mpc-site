@@ -42,6 +42,8 @@ async function load(tab) {
   if (cockpit) { try { const r = await sb.rpc('admin_ai_stats'); a.ai = r.error ? (/function|fonction|schema cache/i.test(r.error.message || '') ? { missing: true } : null) : r.data; } catch { a.ai = null; } }
   // 5.11.0 · n° 228 : e-mails du jour et du mois (sans message d'erreur si le script 5.11.0 n'est pas encore lancé)
   if (cockpit) { try { const r = await sb.rpc('admin_mail_stats'); a.mails = r.error ? (/function|fonction|schema cache/i.test(r.error.message || '') ? { missing: true } : null) : r.data; } catch { a.mails = null; } }
+  if (cockpit && S.admQuo) { S.admQuo.data = undefined; S.admQuo.aud = null; } // bêta 1.9.3 : quotas et audience relus
+  if (cockpit || tab === 'todo') { try { const r = await sb.rpc('admin_test_requests'); if (!r.error) S.admTest = r.data || []; } catch { /* script 1.9.2 pas lancé */ } } // bêta 1.9.6 · n° 317
   if (cockpit) await crmLoadHome(); // bêta 1.3.0 : fiches des clubs, actions, usage, parc, phrases à ranger
   if (tab === 'clubs') await crmLoadList();
   if (tab === 'clubs' || tab === 'todo' || tab === 'club' || tab === 'usage') a.clubs = arr(await rpc('admin_club_list')) || a.clubs || [];
@@ -62,10 +64,18 @@ export function adminLanding() {
   return '';
 }
 hooks.adminLanding = adminLanding;
+// bêta 1.9.7 · n° 322 : au retour dans l'espace admin (demandes de clubs, de schéma, de test, fiche d'un club…), « À traiter » est relu tout de suite
+hooks.afterBack = (from) => {
+  if (!S.isAdmin || !from || from === 'adm') return;
+  if (!(S.view?.type === 'adm' || (!S.view && !S.clubId))) return;
+  load(S.admTab || 'home').then(() => render(true));
+};
 hooks.admRefresh = async () => { const o = await rpc('admin_overview'); if (o) A().ov = o; };
 
 // ---------- l'espace admin ----------
-const todoCount = (ov) => (+ov.to_validate || 0) + (+ov.club_requests || 0) + (+ov.schemas || 0) + (+ov.duplicates || 0) + (+ov.reports || 0);
+// bêta 1.9.6 · n° 317 : les demandes de test (accueil.html) comptent dans « À traiter » (pastille de l'onglet et carte du Vestiaire)
+const testCount = () => (Array.isArray(S.admTest) ? S.admTest.length : 0);
+const todoCount = (ov) => (+ov.to_validate || 0) + (+ov.club_requests || 0) + (+ov.schemas || 0) + (+ov.duplicates || 0) + (+ov.reports || 0) + testCount();
 function nav() {
   const t = S.admTab || 'home', ov = A().ov || {}, todo = todoCount(ov);
   const btn = (k, l, short, ic, more, cur, n) => `<button data-act="admtab" data-k="${k}" class="${more ? 'admx' : ''}" ${cur ? 'aria-current="page"' : ''}><span class="ic">${icon(ic, 24, 'currentColor', cur ? 2.2 : 2)}</span><span class="tl">${l}</span><span class="ts">${short}</span>${n ? `<span class="n">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
@@ -84,7 +94,7 @@ function space(asView) {
 
 // ---------- Vestiaire (ex-Cockpit, bêta 1.3.0) ----------
 const todoRows = (ov) => { const n = (k) => +ov[k] || 0; return [['Présidents à valider', n('to_validate'), 'admgo', 'clubs:aval'], ['Signalements transmis', n('reports'), 'admtab', 'todo'], ['Doublons d’exercices publics', n('duplicates'), 'admtab', 'todo'],
-  ['Demandes de clubs', n('club_requests'), 'creqs', ''], ['Demandes de schéma', n('schemas'), 'cschemas', '']]; };
+  ['Demandes de test', testCount(), 'admtests', ''], ['Demandes de clubs', n('club_requests'), 'creqs', ''], ['Demandes de schéma', n('schemas'), 'cschemas', '']]; };
 function todoCard(ov) {
   const rows = todoRows(ov), total = rows.reduce((s, r) => s + r[1], 0);
   return `<section class="card yellow" style="transform:none"><div style="display:flex;justify-content:space-between;align-items:center"><h3>À traiter</h3><span class="pill" style="background:var(--pc-encre);color:#fff">${total}</span></div>
@@ -103,7 +113,7 @@ function usageTab() {
   const ov = A().ov; if (!ov) return '<p class="empty">Chargement…</p>';
   const n = (k) => +ov[k] || 0;
   const parc = `<section class="card"><div class="kick">Le parc</div><div class="admnums">${[['clubs', 'clubs'], ['accounts', 'comptes'], ['players', 'joueurs'], ['active7', 'actifs 7 j']].map(([k, l]) => `<div><div class="big">${n(k)}</div><div class="det">${l}</div></div>`).join('')}</div></section>`;
-  return `${parc}<div class="sec"><h2>Ce qui sert, ce qui ne sert pas</h2></div>${usageCard()}<div class="sec"><h2>Entonnoir</h2></div><div class="kgrid">${funnelCard()}</div>${parcBlock()}`;
+  return `${parc}${hooks.audienceCard ? hooks.audienceCard() : ''}<div class="sec"><h2>Ce qui sert, ce qui ne sert pas</h2></div>${usageCard()}<div class="sec"><h2>Entonnoir</h2></div><div class="kgrid">${funnelCard()}</div>${parcBlock()}`;
 }
 // Coûts et quotas : IA, e-mails, abonnements, objectif
 function coutsTab() {
@@ -112,7 +122,7 @@ function coutsTab() {
   const subs = `<section class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="kick">Abonnements</div><button class="btn link" data-act="admgo" data-k="clubs:subs">Voir</button></div>
     <div class="admnums three">${[['sub_test', 'en test'], ['sub_free', 'gratuits'], ['sub_paid', 'payants']].map(([k, l]) => `<div><div class="big">${n(k)}</div><div class="det">${l}</div></div>`).join('')}</div>
     <div class="row static"><span class="g">Montant prévu (clubs payants)</span><b>${euros(n('due_cents'))}</b></div></section>`;
-  return `${aiCard()}${mailCard()}${subs}${goalCard(n('sub_paid'))}`;
+  return `${aiCard()}${mailCard()}${hooks.quotaCard ? hooks.quotaCard() : ''}${subs}${goalCard(n('sub_paid'))}`; // bêta 1.9.3 · n° 308
 }
 // Clubs (bêta 1.3.0) : le suivi par club (fiches) ou les comptes inscrits (validation, abonnements, corbeille)
 function clubsCrmTab() {
@@ -224,6 +234,7 @@ function clubScreen(id) {
       ${field('admvn', 'Note (pour toi seul)', `<input id="admvn" name="note" maxlength="300" value="${esc(c.vnote || '')}" placeholder="Ex. : appel du président le 14 novembre">`)}
       <div class="btns"><button class="btn main" type="submit">${icon('check', 20)}${c.reason ? 'Enregistrer' : 'Valider le président'}</button>${c.reason ? `<button class="btn ghost ${isArmed('admvno' + c.id) ? 'danger armed' : ''}" type="button" data-act="admvno" data-id="${esc(c.id)}" data-user="${esc(c.president_id)}">${isArmed('admvno' + c.id) ? 'Confirmer : retirer' : 'Retirer la validation'}</button>` : ''}</div></form>`;
   }
+  if (hooks.admLoanDayCard && !isTrash(c)) h += hooks.admLoanDayCard(c); // bêta 1.8.0 · n° 298 : jour à 10 e-mails de prêt
   h += `<div class="sec"><h2>Abonnement</h2><span class="det">${esc(STATUS[c.status] || 'Test')}</span></div><form class="card" id="admsubf" data-club="${esc(c.id)}">
     <div class="grid2">${field('admss', 'Statut', `<select id="admss" name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${c.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}${field('admsr', 'Prix par joueur et par an (€)', `<input id="admsr" name="rate" inputmode="decimal" value="${c.rate_cents == null ? '' : esc(String(c.rate_cents / 100).replace('.', ','))}" placeholder="2,00">`)}</div>
     <div class="grid2">${field('admsf', 'Début', `<input id="admsf" type="date" name="from" value="${esc(c.engaged_from || '')}">`)}${field('admst', 'Fin', `<input id="admst" type="date" name="to" value="${esc(c.engaged_to || '')}">`)}</div>
@@ -250,7 +261,9 @@ function todoTab() {
   h += '<p class="note">Seuls les messages qu’un président te transmet arrivent ici : tu vois le message signalé, jamais la conversation.</p>';
   h += `<div class="sec"><h2>Doublons d’exercices publics</h2><span class="det">${a.dups.length}</span></div>`;
   h += a.dups.length ? `<section class="card"><div class="list">${a.dups.map((d) => { const on = isArmed('admdup' + d.id); return `<div class="row static"><span class="g">« ${esc(d.title)} » = « ${esc(d.other_title)} »<small>${esc(d.reported_by_name || '')} · ${esc(day(d.reported_at))}</small></span><button class="btn small ${on ? 'danger armed' : 'main'}" data-act="admdupm" data-id="${esc(d.id)}">${on ? 'Confirmer' : 'Fusionner'}</button><button class="btn small ghost" data-act="admdupn" data-id="${esc(d.id)}">Pas un doublon</button></div>`; }).join('')}</div><p class="note">« Fusionner » garde le second exercice ; le premier part à la corbeille.</p></section>` : '<p class="empty">Aucun doublon signalé.</p>';
-  h += `<div class="sec"><h2>Demandes</h2></div><section class="card"><button class="btn" data-act="creqs">${icon('search', 20)}Demandes de clubs · ${+ov.club_requests || 0}</button><p class="note">« Mon club n’est pas dans la liste ».</p><button class="btn" data-act="cschemas">${icon('doc', 20)}Demandes de schéma · ${+ov.schemas || 0}</button><p class="note">Exercices envoyés par les coachs : dépose la vidéo du schéma.</p></section>`;
+  if (hooks.adminLogos) h += hooks.adminLogos(); // bêta 1.9.1 : demandes de logo
+  if (hooks.adminVitrines) h += hooks.adminVitrines(); // bêta 1.9.0 · n° 314
+  h += `<div class="sec"><h2>Demandes</h2></div><section class="card"><button class="btn" data-act="admtests">${icon('mail', 20)}Demandes de test · ${testCount()}</button><p class="note">Faites sur la page d’accueil (« Demander un test »).</p><button class="btn" data-act="creqs">${icon('search', 20)}Demandes de clubs · ${+ov.club_requests || 0}</button><p class="note">« Mon club n’est pas dans la liste ».</p><button class="btn" data-act="cschemas">${icon('doc', 20)}Demandes de schéma · ${+ov.schemas || 0}</button><p class="note">Exercices envoyés par les coachs : dépose la vidéo du schéma.</p></section>`;
   return h;
 }
 
@@ -268,6 +281,7 @@ function toolsTab() {
   h += `<section class="card"><h3>Comptes inactifs</h3><p class="note">${nw ? `${plural(nw, 'compte')} sans connexion depuis deux saisons.` : 'Aucun compte à prévenir.'} Chacun reçoit un e-mail : sans connexion sous 30 jours, le passage ci-dessus le met à la corbeille (30 jours), puis l’efface.</p>
     ${nw ? `<button class="btn ${won ? 'danger armed' : ''}" data-act="admwarn" ${a.warning ? 'disabled' : ''}>${a.warning ? 'Envoi en cours…' : won ? `Confirmer : prévenir ${Math.min(nw, 40)} compte${Math.min(nw, 40) > 1 ? 's' : ''}` : 'Prévenir par e-mail'}</button><p class="note">40 au plus par passage (limite de Resend : 100 e-mails par jour). Inscrit au journal admin.</p>` : ''}
     ${a.warnDone ? `<div class="card pale" style="transform:none"><b>${plural(a.warnDone.envoye, 'e-mail parti', 'e-mails partis')}</b>${a.warnDone.echecs ? `<span class="det">${plural(a.warnDone.echecs, 'échec')}</span>` : ''}${a.warnDone.reste ? '<span class="det">Il en reste : relance demain.</span>' : ''}</div>` : ''}</section>`;
+  if (hooks.admThemeCard) h += hooks.admThemeCard(); // bêta 1.8.0 · n° 296 (thème de fête) et n° 298 (e-mails de prêt)
   h += `<div class="sec"><h2>E-mails</h2></div>${mailTestBlock()}`;
   h += `<div class="sec"><h2>Administrateurs</h2></div><div class="card">${adminsButton()}</div>`;
   h += `<div class="sec"><h2>Journal admin</h2><span class="det">40 dernières lignes</span></div><section class="card"><div class="list">${(a.log || []).map((x) => `<div class="row static" style="min-height:44px"><span class="g" style="font-weight:400"><b>${esc(x.action)}</b><small>${esc(new Date(x.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))} · ${esc(x.admin_name || '')}${x.club_name ? ' · ' + esc(x.club_name) : ''}</small></span></div>`).join('') || '<p class="empty">Rien pour l’instant.</p>'}</div></section>`;

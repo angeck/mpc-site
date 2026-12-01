@@ -1,7 +1,7 @@
 // mypocketclub · onglet Club : blason et en-tête, code, validations, licences et cotisations, tarifs, équipes, membres, corbeille.
 import { BRAND } from '../config.js';
 import {
-  S, sb, esc, fl, roleLabel, hasArea, run, toast, render, refresh, armed, isArmed, ACTIONS, FORMS, INPUTS, CHANGES, ROLES, catsFor, SEASON, XLSX_URL, club, isBoard, isPresident,
+  S, sb, esc, hooks, fl, roleLabel, hasArea, run, toast, render, refresh, armed, isArmed, ACTIONS, FORMS, INPUTS, CHANGES, ROLES, catsFor, SEASON, XLSX_URL, club, isBoard, isPresident,
   coachTeams, coachOf, teamName, name, pname, adminOf, toValidate, canValidate, norm, loadJs, download, toDataUrl, num, plural, onColor, contrast, rankOf, myRank, niceFirst, niceLast,
 } from './core.js';
 import { entTag } from './core.js';
@@ -249,7 +249,7 @@ export function brandBlock() {
   ${isPresident() ? `<label class="switch"><input type="checkbox" name="listed" ${c.public_listed !== false ? 'checked' : ''}><span><b>Apparaître dans la recherche des clubs</b><br><span class="det">Le nom, la ville, le blason, les équipes et leurs créneaux sont visibles de tous. Sinon, on rejoint le club seulement avec son code.</span></span></label>` : `<p class="note">${c.public_listed !== false ? 'Le club apparaît dans la recherche des clubs.' : 'Le club n’apparaît pas dans la recherche.'} Seul le président change ce réglage.</p>`}
   ${isPresident() ? `<label class="switch"><input type="checkbox" name="perso" ${c.custom_header ? 'checked' : ''}><span><b>En-tête aux couleurs du club</b><br><span class="det">Sinon, l'en-tête reste bleu ${esc(BRAND.name)}. Le texte passe en blanc ou en encre pour rester lisible.</span></span></label>` : `<p class="note">${c.custom_header ? "L'en-tête est aux couleurs du club." : `L'en-tête est aux couleurs de ${esc(BRAND.name)}.`} Seul le président change ce réglage.</p>`}
   ${logoFields(!!logo, c.crest_bg)}${field('bo', 'Contour du blason', `<select id="bo" name="outline">${[['auto', 'Automatique (selon le fond)'], ['noir', 'Noir'], ['blanc', 'Blanc'], ['aucun', 'Aucun']].map(([k, l]) => `<option value="${k}" ${(c.crest_outline || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}<div class="grid2">${field('b1', 'Couleur principale', `<input id="b1" name="c1" type="color" value="${esc(c.color1.toLowerCase())}">`)}${field('b2', 'Seconde couleur', `<input id="b2" name="c2" type="color" value="${esc(c.color2.toLowerCase())}">`)}</div>
-  <button class="btn main" type="submit">Enregistrer</button></form></details>`;
+  <button class="btn main" type="submit">Enregistrer</button></form>${isPresident() && hooks.logoReq ? hooks.logoReq() : ''}</details>`; // bêta 1.9.1 : demande de logo à mpc
 }
 
 // N° 93 · rubrique « Effectifs » de la gestion du club : une ligne par équipe (joueurs, licenciés, préinscrits, cotisations) ;
@@ -273,7 +273,7 @@ export function clubTab() {
   // n° 101 : la gestion se fait dans l'espace (bouton « Mes rôles ») ; 5.1.0 (n° 190) : les demandes à valider aussi, plus dans l'onglet Club
     h += `<div class="card yellow" style="transform:none"><span class="kick" style="color:var(--pc-texte-ecran)">Code pour rejoindre le club</span><span class="codebox">${esc(c.join_code)}</span><button class="btn ink small" data-act="share">${icon('share', 18, '#FFFFFF')}Partager l'invitation</button></div>`;
   // 5.1.0 (n° 191) : la page « Gestion du club » n'existe plus ; la liste des membres (consulter) est dans l'onglet Club pour tous
-  h += contactsBlock() + teamsBlock() + (board ? '' : feesBlock()) + membersBlock();
+  h += (hooks.vitrineCard ? hooks.vitrineCard() : '') + contactsBlock() + (hooks.gymsBlock ? hooks.gymsBlock() : '') + teamsBlock() + (board ? '' : feesBlock()) + membersBlock(); // bêta 1.8.2 · n° 305 : gymnases
   return h;
 }
 

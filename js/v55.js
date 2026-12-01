@@ -49,7 +49,7 @@ const RK = {
   any: () => true, coach: isCoachCasq, pres: (k) => k === 'president', tres: (k) => /^f:Trésorier/.test(k), sec: (k) => /^f:Secrétaire/.test(k),
   seclic: (k) => /^f:Secrétaire/.test(k) || k === 'f:Correspondant licences', ren: (k) => k === 'f:Correspondant rencontres', dt: (k) => k === 'f:Directeur technique',
   bur: (k) => k.startsWith('f:'),
-  vp: (k) => k === 'f:Vice-président', com: (k) => k === 'f:Chargé de communication', evt: (k) => k === 'f:Responsable événements',
+  vp: (k) => k === 'f:Vice-président', vit: (k) => k === 'f:Responsable vitrine', com: (k) => k === 'f:Chargé de communication', evt: (k) => k === 'f:Responsable événements',
 };
 const keyOf = (w) => casquettes().find((x) => w(x.k))?.k;
 // téléphone : les quatre carrés, puis le rôle dans la rangée « Mes rôles » (si un autre rôle s'est ouvert) ; ordinateur : le rôle à gauche
@@ -177,10 +177,18 @@ export const FICHES = {
   C15: { q: 'Comment signaler un problème pendant un rendez-vous ?', faq: true, who: () => has('coach') || isPresident() || hasArea('technique') || isVP(), why: 'Un filet déchiré, un ballon qui manque, ou le comportement d’un enfant : le bureau est prévenu sans passer par les messages.',
     steps: ['Ouvre le rendez-vous (match, entraînement, plateau, tournoi), puis « Signaler un problème ».', '« Matériel » : décris le problème (tape ou « Dicter »), puis « Envoyer ».', '« Humain » : choisis l’enfant dans la liste de l’équipe et décris les faits, sans information médicale. « Enregistrer dans les stats » le garde pour le coach, le directeur technique, le vice-président et le président ; « Envoyer » les prévient aussi.', 'Destinataires : « DT et président » ou « Président seul ». Le directeur technique envoie au président ; le président garde le signalement et décide de la suite.'] },
   C16: { q: 'Que montre la convocation de moi ?', faq: true, who: () => has('coach'), why: 'La convocation part aux clubs reçus : tu choisis ce qu’ils voient de toi.',
-    steps: ['« Mon compte » › « Mon contact dans les convocations » (aussi sur ta page « Mes équipes »).', 'Coche « Téléphone », « SMS » ou « E-mail ». Rien de coché : la convocation donne ton nom et renvoie au correspondant des rencontres.', 'Ton choix vaut pour toutes tes convocations ; tu peux le changer à tout moment.'] },
+    steps: ['« Mon compte » › « Mon contact dans les convocations » (aussi sur ta page « Mes équipes »).', 'Coche « Téléphone », « SMS » ou « E-mail ». Tu ne veux rien partager : « Je refuse de partager mes coordonnées » ; la convocation donne alors ton nom et renvoie au correspondant des rencontres. Rien coché sans refus : ton club attend ton choix.', 'Ton choix vaut pour toutes tes convocations ; tu peux le changer à tout moment.'] },
   // bêta 1.7.2 · n° 293 et n° 78 (textes proposés par Claude, à relire par Gaël)
+  // bêta 1.8.0 · n° 300 : le coach choisit une fois ce que les convocations montrent de lui (étape « Pour bien démarrer »)
+  C19: { q: 'Choisir ce que les convocations montrent de moi', line: 'Choisir ce que les convocations montrent de toi', who: () => has('coach'),
+    why: 'Les convocations des matchs et tournois partent aux clubs reçus avec ton nom. Tu choisis une fois pour toutes ce qu’ils voient de toi. Sans réponse, tu reçois une demande, un rappel automatique 24 h après, et ton club peut te relancer une fois par jour.',
+    steps: ['« Mon compte » › « Mon contact dans les convocations ».', 'Coche « Téléphone », « SMS » ou « E-mail », ou bien « Je refuse de partager mes coordonnées ». Tout décocher n’est pas un refus.', 'Ton choix vaut pour toutes tes convocations ; tu peux le changer à tout moment.'],
+    show: [[ACC, 0], ['#ccard', 1, 'z']], auto: () => !!S.cc?.v?.answered },
   C17: { q: 'Comment noter un joueur prêté ou en prêt ?', faq: true, who: () => has('coach') || isBoard(), why: 'Pour savoir qui joue où, et quel club compte le joueur dans sa facture.',
-    steps: ['Ouvre la fiche du joueur, puis « Prêt à un autre club ».', '« Il part dans un autre club » : il joue ailleurs, sa licence reste chez nous, notre club le compte. « Il vient d’un autre club » : il joue chez nous, sa licence est ailleurs, notre club ne le compte pas.', 'Choisis le club dans la liste : son président est prévenu (prénom et initiale du joueur). Pas dans la liste : écris son nom et sa ville ; mypocketclub lui écrit une fois, sans nommer le joueur ni toi.', 'Le prêt vaut pour la saison. « Mettre fin au prêt » sur la fiche pour l’arrêter avant.'] },
+    steps: ['Ouvre la fiche du joueur, puis « Prêt à un autre club ».', '« Il part dans un autre club » : il joue ailleurs, sa licence reste chez nous, notre club le compte. « Il vient d’un autre club » : il joue chez nous, sa licence est ailleurs, notre club ne le compte pas.', 'Choisis le club dans la liste : son président reçoit une notification et un e-mail (prénom et initiale du joueur, jamais ton nom). Pas dans la liste : écris son nom, sa ville, et le prénom, le nom et l’e-mail de son président : l’e-mail part tout de suite.', 'Un e-mail de prêt par jour pour ton club (plus au début de saison, sur demande à mypocketclub). Si l’envoi échoue, la fiche le dit : « Réessayer ».', 'Le prêt vaut pour la saison. « Mettre fin au prêt » sur la fiche pour l’arrêter avant.'] },
+  // bêta 1.8.2 · n° 304, 305
+  K13: { q: 'Où trouver les gymnases du club ?', faq: true, why: 'Leur adresse, et un toucher pour ouvrir le GPS.',
+    steps: ['Onglet « Club » › « Gymnases du club ».', 'Touche l’adresse : l’application de cartes s’ouvre.', 'Seul le président ajoute, modifie ou retire un gymnase (Président › Réglages). Le premier gymnase se met tout seul sur les rendez-vous à domicile à venir sans lieu ; avec plusieurs, on choisit dans une liste.'] },
   C18: { q: 'Mon équipe en entente a-t-elle un groupe commun ?', faq: true, who: () => has('coach'), why: 'Un seul groupe pour toute l’équipe, quel que soit le club de chacun.',
     steps: ['Messages › nouveau groupe › touche l’équipe en entente, puis crée le groupe.', 'Les joueurs, les parents et les coachs de l’équipe des deux clubs y entrent d’office (le bureau de l’autre club non).', 'Messages et sondages sont communs. Un mineur n’y est jamais seul avec un adulte : ses parents inscrits y sont ajoutés.'] },
   K11: { q: 'Pourquoi un entraînement n’est pas encore dans « À répondre » ?', faq: true, who: () => !onlySupporter(), why: 'Créer toute la saison d’un coup ne doit pas te noyer de notifications.',
@@ -238,7 +246,7 @@ export const FICHES = {
     steps: ['« Mes rôles » › ta fonction, onglet « Licences ».', 'Filtre « Licence à finir » (ou « Certificat manquant »), puis touche un joueur.', 'Licence, numéro, « Certificat ou questionnaire de santé fourni » (oui ou non, jamais le document).', '« Enregistrer ». Sans date de naissance, le joueur est traité comme mineur.'],
     role: RK.seclic, show: [[ROLE(RK.seclic), 0], [FTAB('licences', 'lic'), 0], ['[data-act=lf][data-v="Licence à finir"]', 1, '+'], ['details[open] [data-act=player], main .gtab [data-act=player]', 1, '', 'Léa Exemple · licence à finir'], ['#padminf', 2, 'z', 'Licence, numéro, certificat fourni'], ['#padminf [type=submit]', 3, 'z+s', 'Enregistrer']] },
   CR1: { q: 'Comment compléter les matchs ?', line: 'Ajouter les gymnases des matchs', who: () => fnHas('Correspondant rencontres'), why: 'Une convocation sans gymnase ne peut pas partir.',
-    steps: ['« Mes rôles » › Contact rencontres, onglet « Rencontres » : les matchs des 60 prochains jours.', 'Touche une rencontre, puis « Modifier ».', '« Lieu », puis « Enregistrer les changements ».'],
+    steps: ['« Mes rôles » › Contact rencontres, onglet « Rencontres » : les matchs des 60 prochains jours.', 'Touche une rencontre, puis « Modifier ».', '« Lieu », puis « Enregistrer les changements ». Plus court : à l’étape 2 de la convocation, le cadre « Gymnase des rencontres » (liste des gymnases du club, ou lieu écrit à la main).'],
     role: RK.ren, show: [[ROLE(RK.ren), 0], [FTAB('renc'), 0], ['main.bd button.row[data-act=event]', 1, '', 'Match · samedi 14 h'], ['[data-act=evedit]', 1, '', 'Modifier'], ['#el', 2, 'z', 'Lieu : gymnase'], ['#evf [type=submit]', 2, 'z+s', 'Enregistrer les changements']] },
   CR2: { q: 'Comment convoquer les clubs reçus ?', line: 'Envoyer une convocation', who: () => fnHas('Correspondant rencontres'), why: 'Un seul document pour toutes les rencontres à domicile du week-end : d’abord la pré-convocation, puis la convocation.',
     steps: ['« Mes rôles » › Contact rencontres, onglet « Convocations », « Matchs à domicile à convoquer » : touche une rencontre.', 'Cadre « Convocation des clubs reçus » : « Pré-convocation » ou « Convocation ».', 'Choisis les destinataires (club trouvé dans mypocketclub, sinon une adresse e-mail).', '« Envoyer à tous », puis « Confirmer l’envoi ». Sinon : « Imprimer ou enregistrer le PDF ».'],
@@ -262,6 +270,27 @@ export const FICHES = {
   // bêta 1.1.0 · n° 244 : l'espace Président « pro » (Vue d'ensemble, Bureau, Équipes)
   PR6: { q: 'Président : que montre la Vue d’ensemble ?', faq: true, who: () => isPresident(), why: 'La carte d’identité du club et ce qui compte, sur une seule page.',
     steps: ['« Mes rôles » › Président, onglet « Vue d’ensemble » : la carte d’identité du club (le crayon ouvre « Réglages »).', '« À traiter » : demandes, cotisations, équipes sans coach ou en mode fantôme, fonctions sans titulaire. Une tuile mène à sa liste.', '« Les chiffres du club » : licenciés, cotisations, licences, présence aux entraînements. Sur ordinateur, avec les graphiques.', 'Onglet « Bureau » : chaque fonction a sa page, la même que celle de la personne qui la tient. Onglet « Équipes » : toutes les équipes (tableau sur ordinateur), « Statistiques des équipes », puis créer et importer.'] },
+  // bêta 1.9.3 : la vitrine du club (président, fonction « Responsable vitrine », et tous les membres pour la voir). Textes de Claude, à relire.
+  VI1: { q: 'Comment mettre la vitrine du club en ligne ?', line: 'Mettre la vitrine en ligne', who: () => isPresident(),
+    why: 'La vitrine est la page publique du club (mypocketclub.fr/nom-du-club) : planning, équipes, gymnases, inscriptions. Les familles demandent un essai ou écrivent au club sans créer de compte, et peuvent s’inscrire en un geste.',
+    steps: ['« Mes rôles » › Président, onglet « Vitrine ».', 'Vérifie l’adresse proposée (le crayon la change), puis « Voir l’aperçu ».', 'Active « Mettre la vitrine en ligne ». « Copier le lien » pour le partager (réseaux, affiche, e-mail aux familles).'],
+    role: RK.pres, show: [[ROLE(RK.pres), 0], [PTAB('vitrine'), 0], ['label.switch:has([data-vitonoff])', 2, 'zs']], auto: () => !!S.vit?.enabled },
+  VI2: { q: 'Comment remplir la vitrine ?', line: 'Remplir la vitrine', who: () => isPresident() || fnHas('Responsable vitrine'),
+    why: 'Le planning, les équipes et les cotisations viennent tout seuls de l’application (entraînements de l’agenda, équipes, tarifs du trésorier). Tu écris seulement ce qui présente le club.',
+    steps: ['Onglet « Vitrine » (président) ou « Mes rôles » › Responsable vitrine.', 'Textes et infos : phrase d’accueil, présentation, pièces à fournir, période d’inscription, « On cherche », palmarès, partenaires, liens des réseaux.', '« Enregistrer », puis « Voir la page » pour vérifier.'],
+    role: (k) => k === 'president' || k === 'f:Responsable vitrine', show: [[ROLE((k) => k === 'president' || k === 'f:Responsable vitrine'), 0], [PTAB('vitrine'), 0], ['#vittxt', 1, 'z']] },
+  VI3: { q: 'Comment changer l’ordre des blocs de la vitrine ?', line: 'Choisir ce que montre la vitrine', who: () => isPresident() || fnHas('Responsable vitrine'),
+    why: 'Chaque club met en avant ce qui compte pour lui : les inscriptions à la rentrée, les matchs à domicile en saison.',
+    steps: ['Ouvre la vitrine connecté, puis « Éditer la page » en haut.', '↑ et ↓ déplacent un bloc ; l’œil le cache. Sur une équipe : « On recrute » ou « Complet », et l’œil des créneaux (« horaires sur demande »).', '« Enregistrer » : la page publique suit tout de suite. « Annuler » ne change rien.'] },
+  VI4: { q: 'Qui reçoit les demandes d’essai et les messages de la vitrine ?', faq: true, who: () => isPresident() || fnHas('Responsable vitrine'),
+    why: 'Aucune coordonnée n’est affichée sur la vitrine : tout passe par mypocketclub (notification et e-mail), le visiteur n’a pas besoin de compte.',
+    steps: ['« Venir faire un essai » arrive au contact licences (sinon au président) ; « Écrire au club » arrive au président.', 'Le président change le destinataire : onglet « Vitrine », « Changer » sur chaque ligne.', 'Les demandes sont dans « Demandes reçues » (« Répondre », « Traitée », « Effacer ») et gardées 3 mois.'] },
+  VI5: { q: 'Comment passer la vitrine à la nouvelle saison ?', faq: true, who: () => isPresident() || fnHas('Responsable vitrine'),
+    why: 'La vitrine montre une saison à la fois. À la rentrée, un encart te prévient quand les équipes de la nouvelle saison sont prêtes.',
+    steps: ['Crée d’abord les équipes de la nouvelle saison.', 'Onglet « Vitrine » : « Passer à la saison 2027-2028 » (grisé tant qu’aucune équipe de cette saison n’existe).', 'Pas encore prêt ? « Repousser de 7 jours » ou « Repousser d’1 mois » dans l’encart.'] },
+  VI6: { q: 'Où voir la vitrine de mon club ?', faq: true,
+    why: 'La vitrine est la page publique du club : la montrer à un ami, un voisin, un futur joueur.',
+    steps: ['Onglet « Club » : carte « Vitrine du club », « Voir la vitrine » (seulement si le club l’a mise en ligne).', 'Ou mypocketclub.fr : cherche le club, « Voir la vitrine ».'] },
   PR5: { q: 'Président : abonnement, présidence, journal, suppression', faq: true, who: () => isPresident(), why: 'Les gestes rares du président.',
     steps: ['Ce que le club paiera : « Réglages », cadre « Ton club chez mypocketclub ».', 'Transférer la présidence ou supprimer le club : « Réglages », « Zone sensible ».', 'Le journal : onglet « Journal » (qui a fait quoi).', 'Supprimer le compte d’un joueur : sa fiche (30 jours à la corbeille).'] },
 };
@@ -314,10 +343,10 @@ function blocks() {
   for (const m of mems) {
     const k = m.role + (m.role === 'bureau' ? ':' + (m.fonction || '') : ''); if (seen.has(k)) continue; seen.add(k);
     const f = m.fonction || '';
-    if (m.role === 'president') add(k, 'Président', ['R1', 'PR1', 'PR2', 'PR3', 'PR4', 'R4'], m);
-    else if (m.role === 'coach') add(k, 'Coach' + (coachTids().length === 1 ? ' · ' + teamName(coachTids()[0]) : ''), ['R1', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C10'], m);
+    if (m.role === 'president') add(k, 'Président', ['R1', 'PR1', 'PR2', 'PR3', 'PR4', 'VI1', 'VI2', 'R4'], m); // bêta 1.9.3 : la vitrine
+    else if (m.role === 'coach') add(k, 'Coach' + (coachTids().length === 1 ? ' · ' + teamName(coachTids()[0]) : ''), ['R1', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C10', 'C19'], m);
     else if (m.role === 'bureau') {
-      const ids = /^Trésorier/.test(f) ? ['TR1', 'TR2', 'TR3'] : /^Secrétaire/.test(f) ? ['SE1', 'SE2', 'SE3'] : f === 'Correspondant rencontres' ? ['CR1', 'CR2', 'CR3'] : f === 'Correspondant licences' ? ['SE3'] : f === 'Directeur technique' ? ['DT1'] : f === 'Vice-président' ? ['VP1'] : f === 'Chargé de communication' ? ['COM1'] : f === 'Responsable événements' ? ['EV1'] : ['B1'];
+      const ids = /^Trésorier/.test(f) ? ['TR1', 'TR2', 'TR3'] : /^Secrétaire/.test(f) ? ['SE1', 'SE2', 'SE3'] : f === 'Correspondant rencontres' ? ['CR1', 'CR2', 'CR3'] : f === 'Correspondant licences' ? ['SE3'] : f === 'Directeur technique' ? ['DT1'] : f === 'Vice-président' ? ['VP1'] : f === 'Chargé de communication' ? ['COM1'] : f === 'Responsable événements' ? ['EV1'] : f === 'Responsable vitrine' ? ['VI2', 'VI3'] : ['B1'];
       add(k, f === 'Correspondant rencontres' ? 'Contact rencontres' : f === 'Correspondant licences' ? 'Contact licences' : f || 'Membre du bureau', ['R1', 'R4', ...ids], m);
     } else if (m.role === 'parent') add(k, 'Parent', ['P1', 'T3', 'T4', 'K5'], m);
     else if (m.role === 'joueur') add(k, 'Joueur', ['J1', 'T3', 'T4', 'J2', 'K5'], m);
@@ -409,9 +438,9 @@ V310_VIEWS.obfiche = (v) => ({ head: header({ back: true, kicker: v.faq || FICHE
 // ---------- FAQ (Mon compte › Aide) ----------
 // 5.8.0 · n° 218 : questions rangées par profil, recherche en direct (sans redessiner la page)
 const FAQ_GROUPS = [
-  ['Pour tout le monde', ['T1', 'T2', 'T3', 'T4', 'T5', 'K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8', 'K10', 'K11', 'K12', 'K9', 'M1', 'E1']], ['Mes rôles', ['R1', 'R2', 'R4']],
+  ['Pour tout le monde', ['T1', 'T2', 'T3', 'T4', 'T5', 'K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8', 'K10', 'K11', 'K12', 'K13', 'K9', 'M1', 'E1']], ['Mes rôles', ['R1', 'R2', 'R4']],
   ['Joueur', ['J1', 'J2', 'P4']], ['Parent', ['P1', 'P2', 'P3', 'P4']], ['Supporteur', ['S1', 'S2', 'S3']], ['Coach', ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C12', 'C14', 'C15', 'C16', 'C17', 'C18', 'C8', 'C13', 'C9', 'C10', 'C11']],
-  ['Président', ['PR6', 'C17', 'PR1', 'PR2', 'PR3', 'PR4', 'PR5']], ['Trésorier', ['TR1', 'TR2', 'TR3', 'TR4']], ['Secrétaire et licences', ['SE1', 'SE2', 'SE3']],
+  ['Président', ['PR6', 'C17', 'PR1', 'PR2', 'PR3', 'PR4', 'PR5']], ['Vitrine du club', ['VI6', 'VI1', 'VI2', 'VI3', 'VI4', 'VI5']], ['Trésorier', ['TR1', 'TR2', 'TR3', 'TR4']], ['Secrétaire et licences', ['SE1', 'SE2', 'SE3']],
   ['Contact rencontres', ['CR1', 'CR2', 'CR3', 'F1']], ['Directeur technique', ['DT1']], ['Vice-président', ['VP1']], ['Communication', ['COM1']], ['Événements', ['EV1']], ['Autres fonctions du bureau', ['B1']],
 ];
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

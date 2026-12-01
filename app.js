@@ -5,10 +5,10 @@ import { BRAND, VERSION, CGU_VERSION, IS_TEST } from './config.js';
 if (IS_TEST) document.documentElement.classList.add('site-test');
 import {
   S, sb, $, run, toast, hooks, ACTIONS, FORMS, INPUTS, CHANGES, club, active, isActive, ROLES, roleLabel, teamName, teamsLabel, evTeams, pl, pname, team,
-  loadMe, loadClub, loadGroup, checkVersion, fmtShort, hm, esc, timeRange,
+  store, loadMe, loadClub, loadGroup, checkVersion, fmtShort, hm, esc, timeRange,
 } from './js/core.js';
 import { header, tabBar, seeTab, applyTheme, wordmark, icon } from './js/ui.js';
-import { authScreen, cguScreen, onboarding, legalScreen, publicHome, publicClubScreen, recoveryScreen, mountCaptcha, openPendingJoin, restoreForm } from './js/auth.js';
+import { authScreen, cguScreen, onboarding, legalScreen, publicHome, publicClubScreen, recoveryScreen, mountCaptcha, openPendingJoin, restoreForm, pendingJoin, leaveJoin } from './js/auth.js';
 import { homeTab, homeTitle } from './js/accueil.js';
 import { agendaTab, eventForm, eventPage, appelPage } from './js/agenda.js';
 import { messagesTab, groupForm, groupPage, grp, scrollEnd, bump, forwardPage } from './js/messages.js';
@@ -35,7 +35,12 @@ import './js/v56.js'; // 5.6.0 : n° 202 compte administrateur (espace admin, do
 import './js/v515.js'; // 5.15.0 : n° 239, 242, 243, 246
 import './js/v517.js'; // 5.17.0 : n° 254 (gymnases du club), n° 257 (notifications proposées après une demande)
 import './js/b110.js';
-import './js/b170.js'; // bêta 1.7.0 : n° 292 (signaler un problème), 295 (contact du coach), 293 (prêt), 78 suites // bêta 1.1.0 : n° 244 (espace Président « pro », aperçu de chaque fonction au même modèle)
+import './js/b170.js';
+import { loadB190 } from './js/b190.js'; // bêta 1.9.0 : n° 311 à 314 (vitrine du club)
+import './js/b191.js'; // bêta 1.9.1 : demande de logo à mpc, demandes de logo dans l'espace admin
+import './js/b193.js'; // bêta 1.9.3 : quotas (n° 308) et audience (n° 309) dans l'espace admin
+import { captureJoin } from './js/b192.js'; // bêta 1.9.2 : demandes de test dans l'espace admin, « S'inscrire » depuis la vitrine
+import { loadB180 } from './js/b180.js'; // bêta 1.8.0 : n° 298 (e-mail de prêt), 300 (contact du coach), 296 (thèmes de fêtes) // bêta 1.7.0 : n° 292 (signaler un problème), 295 (contact du coach), 293 (prêt), 78 suites // bêta 1.1.0 : n° 244 (espace Président « pro », aperçu de chaque fonction au même modèle)
 import './js/v55.js'; // 5.5.0 : onboarding « Pour bien démarrer », FAQ (Aide), n° 164 justificatif d'adhésion
 import { validationReminders } from './js/v54.js'; // 5.4.0 : n° 201 (conversation avec un mineur), n° 84 (rattacher), transfert d'une convocation, n° 182
 import './js/v51.js'; // 5.1.0 : n° 189 (retour du téléphone), 190 (pastilles des rôles), 191 (demandes), 196 (bienvenue)
@@ -74,9 +79,9 @@ function render(keep) {
   const vt = S.view?.type;
   if (notMeToken()) html = notMeScreen(); // n° 147 : lien « Ce n'était pas moi » de l'e-mail, connecté ou non
   else if (unsubToken()) html = unsubScreen(); // n° 185 : lien de désinscription des e-mails d'information, connecté ou non
-  else if (!S.session) html = vt === 'legal' ? legalScreen() : vt === 'auth' ? authScreen() : vt === 'pclub' ? publicClubScreen(S.view.id) : vt === 'creq' || vt === 'reco' ? V37_TOP[vt](S.view) : publicHome(); // n° 96 : demande d'ajout d'un club, aussi sans compte
+  else if (!S.session) html = vt === 'legal' ? legalScreen() : (vt === 'auth' || (!vt && S.joinFresh && pendingJoin())) ? authScreen() : vt === 'pclub' ? publicClubScreen(S.view.id) : vt === 'creq' || vt === 'reco' ? V37_TOP[vt](S.view) : publicHome(); // n° 96 : demande d'ajout d'un club, aussi sans compte
   else if (S.recovery) html = recoveryScreen();
-  else if (!S.me) html = `<div class="splash bigsplash" data-ouv="1">${wordmark(Math.min(92, Math.round(innerWidth * 0.145)), null, true)}</div>`; // n° 90 ; 5.0.0 : fond encre, comme l'écran d'ouverture
+  else if (!S.me) html = `<div class="splash bigsplash" data-ouv="1">${wordmark(Math.min(92, Math.round(innerWidth * 0.125)), null, true)}</div>`; // n° 90 ; 5.0.0 : fond encre, comme l'écran d'ouverture
   else if (vt === 'legal') html = legalScreen();
   else if (vt === 'pclub') html = publicClubScreen(S.view.id);
   else if (S.me.deleted_at) html = deletedScreen();
@@ -85,6 +90,7 @@ function render(keep) {
   else if ((vt === 'faq' || vt === 'obfiche') && !inClubNow()) { const o = V310_VIEWS[vt](S.view); html = o.head + `<main class="bd">${o.body}</main>`; } // bêta 1.0.1 · n° 259 : Aide et fiches aussi sans club (tronc commun)
   else if (V37_TOP[vt]) html = V37_TOP[vt](S.view) + (vt === 'guide' && inClubNow() ? tabBar() : ''); // n° 96 : demande d'ajout d'un club, page Admin ; 5.7.0 : onglets sur le guide
   else if (vt === 'csearch' && !S.clubId && VIE_VIEWS.csearch) { const o = VIE_VIEWS.csearch(S.view); html = o.head + `<main class="bd">${o.body}</main>`; } // 5.7.0 · n° 205 : loupe d'un compte sans club (administrateur)
+  else if (vt === 'schemas' && S.isAdmin && !S.clubId) { const [k, t, fn] = COACH_VIEWS.schemas(S.view); html = header({ back: true, kicker: k, title: t }) + `<main class="bd">${fn()}</main>`; } // bêta 1.9.6 · n° 315 : « Demandes de schéma » d'un administrateur sans club (avant : renvoyé à l'accueil « Créer mon club »)
   else if (!vt && hooks.adminLanding && (html = hooks.adminLanding())) { /* 5.6.0 · n° 202 : compte administrateur sans club : espace admin ou code à 6 chiffres */ }
   else if (!S.clubId || !isActive() || S.onb !== null) html = onboarding();
   else if (club()?.deleted_at && !active().some((m) => m.role === 'president')) html = clubGoneScreen(); // n° 114 : club dans la corbeille
@@ -125,10 +131,10 @@ async function refresh(msg) {
   if (S.openFiche && S.me) { const f = S.openFiche; if (S.clubs[f.club] && f.club !== S.clubId) { S.clubId = f.club; try { localStorage.setItem('pc_club', f.club); } catch { /* sans stockage */ } S.tab = 0; S.names = {}; S.attMine = undefined; } } // n° 264
   if (S.openGo && S.me && S.clubs[S.openGo.club] && S.openGo.club !== S.clubId) { S.clubId = S.openGo.club; try { localStorage.setItem('pc_club', S.openGo.club); } catch { /* sans stockage */ } S.tab = 0; S.names = {}; S.attMine = undefined; } // bêta 1.5.0 · n° 278
   await loadClub();
-  if (S.openGo && S.me) { const g = S.openGo; S.openGo = null; if (g.club === S.clubId) { S.stack = []; try { if (g.to === 'heures') ACTIONS.fview(null, { v: 'Trésorier', tab: 'heures' }); else if (g.to === 'exos') ACTIONS.cexos(null, { tab: 'club' }); else if (g.to === 'bureau') ACTIONS.ptab(null, { v: 'bureau' }); } catch (e) { console.warn('ouvrir', e); } } }
+  if (S.openGo && S.me) { const g = S.openGo; S.openGo = null; if (g.club === S.clubId) { S.stack = []; try { if (g.to === 'heures') ACTIONS.fview(null, { v: 'Trésorier', tab: 'heures' }); else if (g.to === 'exos') ACTIONS.cexos(null, { tab: 'club' }); else if (g.to === 'bureau') ACTIONS.ptab(null, { v: 'bureau' }); else if (g.to === 'contact') ACTIONS.ccgo(); /* bêta 1.8.0 · n° 300 */ else if (g.to === 'gyms' && ACTIONS.gymgo) ACTIONS.gymgo(); /* bêta 1.8.2 · n° 305 */ else if (g.to === 'vitrine' && ACTIONS.vitgo) ACTIONS.vitgo(); /* bêta 1.9.0 · n° 311 */ } catch (e) { console.warn('ouvrir', e); } } }
   if (S.openFiche && S.me) { const f = S.openFiche; S.openFiche = null; if (f.club === S.clubId && S.players.some((x) => x.id === f.player)) { S.view = { type: 'player', id: f.player }; S.stack = []; } } // n° 264
   restoreDraftScreen(); // 5.2.1 : après un rechargement, retour là où la saisie avait commencé
-  await Promise.all([loadCoachCounts(), loadEvPlans(), loadAdminCounts(), loadV310(), loadV43(), loadV44(), loadV57()]).catch(() => {});
+  await Promise.all([loadCoachCounts(), loadEvPlans(), loadAdminCounts(), loadV310(), loadV43(), loadV44(), loadV57(), loadB180(), loadB190()]).catch(() => {});
   if (S.view?.type === 'group') await loadGroup(S.view.id);
   const bg = S.bgRefresh; S.bgRefresh = false;
   renderKeep(bg); subscribe(); if (msg) toast('À jour.');
@@ -206,7 +212,7 @@ Object.assign(ACTIONS, {
   refresh: () => refresh(true),
   tab: (el, d) => { seeTab(+d.i); S.tab = +d.i; S.view = null; S.stack = []; S.sel = null; S.tmpLogo = undefined; render(); },
   // n° 101 : le bouton Retour retrouve la position de défilement de l'écran d'avant
-  back: () => { if (hooks.obBack?.()) return; /* 5.9.0 · n° 221 : pendant « Me montrer », retour à la fiche */ const v = (S.stack || []).pop() || null, y = v?._y || 0; if (v) delete v._y; S.view = v; S.form = null; S.tmpLogo = undefined; render(); if (y) requestAnimationFrame(() => window.scrollTo(0, y)); },
+  back: () => { if (!S.session && (S.view?.type === 'auth' || (!S.view && S.joinFresh)) && pendingJoin()) { if (S.joinFresh) { leaveJoin(); return; } store.set('pc_join', ''); } /* bêta 1.9.6 · n° 319 : quitter « Crée ton compte » oublie le club choisi */ if (hooks.obBack?.()) return; /* 5.9.0 · n° 221 : pendant « Me montrer », retour à la fiche */ const from = S.view?.type, v = (S.stack || []).pop() || null, y = v?._y || 0; if (v) delete v._y; S.view = v; S.form = null; S.tmpLogo = undefined; render(); if (y) requestAnimationFrame(() => window.scrollTo(0, y)); hooks.afterBack?.(from); /* bêta 1.9.7 · n° 322 */ },
 });
 // ---------- jour de la semaine sous les champs date (5.2.1) ----------
 // Le calendrier du téléphone ne dit pas quel jour on a présélectionné : on l'écrit sous le champ (« Samedi 21 novembre 2026 »), à jour à chaque choix.
@@ -308,11 +314,11 @@ function captureFiche() {
 }
 // bêta 1.5.0 · n° 278 : lien « #ouvrir=<club>.heures » ou « .exos » d'une notification : ouvre l'écran où il y a quelque chose à traiter
 function captureGo() {
-  const m = /^#ouvrir=([0-9a-f-]{36})\.(heures|exos|bureau)$/.exec(location.hash || ''); if (!m) return false; // bureau : bêta 1.5.1, fonction sans titulaire
+  const m = /^#ouvrir=([0-9a-f-]{36})\.(heures|exos|bureau|contact|gyms|vitrine)$/.exec(location.hash || ''); if (!m) return false; // bureau : bêta 1.5.1, fonction sans titulaire
   S.openGo = { club: m[1], to: m[2] }; history.replaceState(null, '', location.pathname + location.search); return true;
 }
-captureFiche(); captureGo();
-window.addEventListener('hashchange', () => { if ((captureFiche() || captureGo()) && S.session) refresh(); });
+captureFiche(); captureGo(); captureJoin();
+window.addEventListener('hashchange', () => { if (captureJoin()) { if (S.session) { S.joinChecked = false; refresh(); } return; } if ((captureFiche() || captureGo()) && S.session) refresh(); });
 sb.auth.onAuthStateChange(async (ev, session) => {
   if (session) { saveSwitch(session); if (S.uid && S.uid !== session.user.id) resetUser(); S.uid = session.user.id; } else S.uid = null;
   if (ev === 'TOKEN_REFRESHED') { S.session = session; return; }
