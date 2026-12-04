@@ -129,7 +129,8 @@ function roleSubs() {
   btn.classList.add('ropen');
   // bêta 1.1.0 · n° 244 : dans la page d'une fonction ouverte par le président, le bandeau garde les onglets du président
   // (Bureau déplié, la fonction en jaune) ; les onglets de la fonction restent en haut de la page
-  const pf = S.view?.type === 'fview' && key === 'president' && hooks.presTabsHtml;
+  const pres = key === 'president' || key === hooks.VPK; // bêta 1.17.0 : le vice-président a les onglets du président
+  const pf = S.view?.type === 'fview' && pres && hooks.presTabsHtml;
   let tt = pf ? null : [...document.querySelectorAll('nav.ttabs')].find((n) => !n.closest('.tb'));
   // bêta 1.4.0 · n° 273 : rôle Coach sans équipe choisie (carnet, exercices, tactiques) : les mêmes onglets, déjà dépliés
   if (!pf && !tt && isCoachCasq(key)) { const x = document.createElement('div'); x.innerHTML = teamTabs('', CARNET_CUR[S.view?.type] ? 'Carnet du coach' : ''); tt = x.firstElementChild; }
@@ -138,7 +139,7 @@ function roleSubs() {
   sub.className = 'rsub'; sub.setAttribute('role', 'group'); sub.setAttribute('aria-label', 'Sous-onglets du rôle');
   sub.innerHTML = pf ? hooks.presTabsHtml().replace(/^<nav[^>]*>/, '').replace(/<\/nav>$/, '') : tt.innerHTML;
   carnetSubs(sub, key);
-  if (key === 'president' && hooks.presSubs) hooks.presSubs(sub);
+  if (pres && hooks.presSubs) hooks.presSubs(sub);
   btn.after(sub);
   if (!pf) root.classList.add('rsubon');
 }
@@ -149,6 +150,7 @@ hooks.after515 = () => { for (const f of [wrapBack, paintTodo, roleSubs, terrain
 // ---------- n° 242 · tactiques ----------
 const SPORT = () => (club()?.sport === 'Volley-ball' ? 'Volley-ball' : 'Basket-ball');
 const W = 360, H = 500;
+const TAC_EX = () => (SPORT() === 'Volley-ball' ? 'Réception à 5' : 'Remise en jeu'); // bêta 1.15.0 · n° 336 : exemple du sport du club
 function starter(sport) {
   if (sport === 'Volley-ball') {
     const P = [['4', 72, 138], ['3', 180, 138], ['2', 288, 138], ['5', 72, 330], ['6', 180, 420], ['1', 288, 330]];
@@ -218,7 +220,7 @@ function tacticsPage() {
   const tac = tacticsNow(); if (tac === null) return '<p class="det">Chargement…</p>';
   const mine = tac.filter((t) => t.created_by === S.me.id), club_ = tac.filter((t) => t.created_by !== S.me.id);
   let h = `<div class="btns"><button class="btn main" data-act="tacnew">${icon('plus', 20)}Nouvelle tactique</button><button class="btn ghost" data-act="terrain">Ouvrir le terrain</button></div>`;
-  h += `<div class="sec"><h2>Mes tactiques</h2></div>${mine.length ? `<div class="ctiles wide">${mine.map((t) => tacTile(t)).join('')}</div>` : '<p class="empty">Pas encore de tactique. Exemple : « Remise en jeu ».</p>'}`;
+  h += `<div class="sec"><h2>Mes tactiques</h2></div>${mine.length ? `<div class="ctiles wide">${mine.map((t) => tacTile(t)).join('')}</div>` : `<p class="empty">Pas encore de tactique. Exemple : « ${TAC_EX()} ».</p>`}`;
   if (club_.length) h += `<div class="sec"><h2>Partagées par le club</h2></div><div class="ctiles wide">${club_.map((t) => tacTile(t, 'tacshow')).join('')}</div>`;
   return h;
 }
@@ -227,7 +229,7 @@ function tacticsPage() {
 function tacEditPage() {
   const f = S.exf; if (!f?.tac) return '<p class="empty">Tactique introuvable.</p>';
   const ed = COACH_VIEWS.exsteps()[2]().replace(/<button type="button" class="btn main" data-act="back">Terminé<\/button>/, `<button type="button" class="btn main" data-act="tacsave">Enregistrer la tactique</button>`);
-  return `<div class="card lift"><div class="field"><label for="tactitle">Nom de la tactique</label><input id="tactitle" data-tactitle="1" maxlength="80" value="${esc(f.title || '')}" placeholder="Ex. Remise en jeu">${micBtn('tactitle', 'Dicter le nom')}</div>
+  return `<div class="card lift"><div class="field"><label for="tactitle">Nom de la tactique</label><input id="tactitle" data-tactitle="1" maxlength="80" value="${esc(f.title || '')}" placeholder="Ex. ${TAC_EX()}">${micBtn('tactitle', 'Dicter le nom')}</div>
   <div class="field"><label for="tacnotes">Consignes (facultatif)</label><textarea id="tacnotes" data-tacnotes="1" maxlength="2000" rows="4" placeholder="Ex. le meneur fixe à gauche, le pivot monte l'écran, tir au poste 2">${esc(f.notes || '')}</textarea>${micBtn('tacnotes', 'Dicter les consignes', true)}</div>
   <label class="check"><input type="checkbox" data-tacshare="1" ${f.sharing === 'club' ? 'checked' : ''}><span>Partager avec les coachs du club</span></label></div>${ed}
   ${f.id ? `<button class="btn danger ${isArmed('tacdel') ? 'armed' : ''}" data-act="tacdel">${icon('trash', 20)}${isArmed('tacdel') ? 'Confirmer la suppression' : 'Supprimer la tactique'}</button>` : ''}`;

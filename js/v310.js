@@ -9,7 +9,7 @@ import {
   S, sb, esc, hooks, run, toast, render, refresh, armed, isArmed, ACTIONS, club, active, isBoard, isPresident, coachTeams, coachOf,
   SEASON, team, teamName, name, plural, fmtShort, hm, evTeams, store, toValidate, playersOfTeam, isMajor, myKids, mySelf, FONCTIONS, hasArea, fl,
 } from './core.js';
-import { entTag, canAllStats } from './core.js';
+import { entTag, canAllStats, isVP } from './core.js';
 import { icon, header, dayBadge, field, clubSeason, casqIcon } from './ui.js';
 import { upcoming, evCard, canCallRoll, appelPage, teamTabs, cancelBtn } from './agenda.js';
 import { plansForEvent, fmtMin, exosForCounts } from './coach.js';
@@ -35,7 +35,19 @@ export async function loadV310() {
 // ---------- n° 113 · contexte « espace de l'équipe » ----------
 // Pages qui gardent le bandeau de l'équipe quand on y arrive depuis l'espace de l'équipe (S.tsp = identifiant de l'équipe)
 const TEAM_CTX = { tspace: '', appel: 'Planifier', event: 'Planifier', evform: 'Planifier', team: 'Effectif', player: 'Effectif', import: 'Effectif', stats: 'Stats', plans: 'Carnet du coach', exos: 'Carnet du coach', exo: 'Carnet du coach', exoform: 'Carnet du coach', expick: 'Carnet du coach', tactics: 'Carnet du coach', tac: 'Carnet du coach' };
-const TAB_LABEL = { pointer: 'Planifier', planifier: 'Planifier', preparer: 'Carnet du coach', stats: 'Stats', effectif: 'Effectif' };
+const TAB_LABEL = { pointer: 'Planifier', planifier: 'Planifier', preparer: 'Carnet du coach', stats: 'Stats', effectif: 'Effectif', reglages: 'Réglages' };
+// bêta 1.12.1 : la page d'une équipe montre les onglets que mes rôles permettent (claude/40b) : coach de l'équipe : tout ;
+// président, vice-président, Technique (DT, gestionnaire) : tout sauf le Carnet (il est au coach) ; Rencontres et Événements : Planifier et Effectif (lecture)
+hooks.teamTabOk = (tid, k) => {
+  if (!tid) return k !== 'reglages';
+  const coach = coachOf(tid), full = isPresident() || isVP() || hasArea('technique');
+  if (k === 'preparer') return coach;
+  if (k === 'planifier') return coach || full || isBoard();
+  if (k === 'effectif') return coach || isBoard();
+  if (k === 'stats') return coach || canAllStats();
+  if (k === 'reglages') return coach || full;
+  return true;
+};
 function inCtx(v) {
   if (!S.tsp || !v || !(v.type in TEAM_CTX)) return false;
   if (v.type === 'tspace') return v.id === S.tsp;
@@ -48,7 +60,7 @@ export function syncTeamCtx() { if (!inCtx(S.view)) S.tsp = null; }
 // N° 116 : les onglets de l'équipe sont au bas du bloc bleu de l'en-tête (plus de bandeau de l'équipe dans la page)
 export function teamWrap(v, head, body) {
   if (!inCtx(v) || v.type === 'tspace' || String(head).includes('class="ttabs"')) return [head, body];
-  return [String(head).replace(/<header class="hd([^"]*)">/, '<header class="hd$1 tabbed">').replace(/<\/header>\s*$/, teamTabs(S.tsp, TEAM_CTX[v.type]) + '</header>'), body];
+  return [String(head).replace(/<header class="hd([^"]*)">/, '<header class="hd$1 tabbed">').replace(/<\/header>\s*$/, teamTabs(S.tsp, v.type === 'team' && v.part === 'reglages' ? 'Réglages' : TEAM_CTX[v.type]) + '</header>'), body];
 }
 const nextRoll = (tid) => upcoming(S.events.filter((e) => !e.cancelled && evTeams(e).includes(tid) && ROLL.includes(e.type) && canCallRoll(e) && new Date(e.starts_at) > Date.now() - 6 * 3600e3))[0];
 
@@ -180,7 +192,7 @@ export const FONCTION_RIGHTS = {
   'Secrétaire': 'Secrétariat : demandes, fiches, licences, import et export', 'Secrétaire adjoint': 'Comme le secrétaire',
   'Correspondant licences': 'Licences (état, numéro, certificat fourni) et contact licences', 'Directeur technique': 'Technique : toutes les équipes, coachs, exercices, ententes',
   'Correspondant rencontres': 'Événements : matchs, plateaux, tournois, convocations, bénévoles', 'Chargé de communication': 'Communication : annonces et lecteurs', 'Responsable événements': 'Événements : événements du club, participants, bénévoles',
-  'Responsable sponsoring': 'Pas d’espace pour l’instant (partie Commun)', 'Responsable vitrine': 'Vitrine du club : ce que montre la page publique, textes, équipes et créneaux, passage de saison', 'Membre du bureau': 'La partie Commun, et les accès que tu ouvres en plus',
+  'Responsable sponsoring': 'Pas d’espace pour l’instant (partie Commun)', 'Responsable vitrine': 'Vitrine du club : ce que montre la page publique, textes, équipes et créneaux, passage de saison', 'Gestionnaire de l\'appli': 'La personne qui fait vivre l’appli au club : équipes, coachs, joueurs, rendez-vous, annonces, vitrine. Ni argent, ni licences, ni certificats, ni bureau', 'Membre du bureau': 'La partie Commun, et les accès que tu ouvres en plus',
 };
 export function rightsNote() {
   return `<details class="card"><summary>Ce que donne chaque fonction</summary><div class="list">${FONCTIONS.map((f) => `<div class="row static"><span class="g">${esc(fl(f))}<small>${esc(FONCTION_RIGHTS[f] || '')}</small></span></div>`).join('')}</div><p class="note">Les droits s’additionnent quand une personne a plusieurs fonctions. Seuls les adultes reçoivent une fonction.</p></details>`;
@@ -189,13 +201,23 @@ export function rightsNote() {
 // bêta 1.1.0 · n° 244 : le bandeau (presBand), le dépliant « Bureau » et le dépliant « Équipes » de la Vue d'ensemble sont remplacés
 // par la Vue d'ensemble « pro » et les onglets Bureau et Équipes (js/b110.js). Les filtres d'équipes (n° 261) y sont repris.
 // bêta 1.1.0 · n° 244 : six onglets ; « Fonctions du bureau » (ancien onglet « qui ») est dans Bureau
-const PTABS = [['ensemble', 'Vue d’ensemble'], ['demandes', 'Demandes'], ['bureau', 'Bureau'], ['equipes', 'Équipes'], ['reglages', 'Réglages'], ['vitrine', 'Vitrine'], ['journal', 'Journal']]; // bêta 1.9.0 · n° 311 : onglet Vitrine
-const ptabNow = () => (S.ptab === 'qui' ? 'bureau' : S.ptab || 'ensemble');
+const PTABS = [['ensemble', 'Vue d’ensemble'], ['demandes', 'Demandes'], ['bureau', 'Bureau'], ['equipes', 'Équipes'], ['effectif', 'Effectif'], ['reglages', 'Réglages'], ['vitrine', 'Vitrine'], ['journal', 'Journal']]; // bêta 1.9.0 · n° 311 : onglet Vitrine ; bêta 1.15.1 · n° 337 : onglet Effectif (plus un sous-onglet d'Équipes)
+// bêta 1.16.0 (Gaël, 2 décembre, 21 h 52) : le vice-président a les onglets du président, sans Vitrine ;
+// Bureau en lecture, Réglages sans la zone sensible, les droits, la visibilité, la saison ni les gymnases (réservés au président)
+export const VPK = 'f:Vice-président';
+const vpMode = () => !isPresident() && isVP() && S.casq === VPK;
+export const presK = () => (!isPresident() && isVP() ? VPK : 'president');
+// bêta 1.17.0 (audit claude/21c, point 1.1) : les fonctions dont le vice-président ouvre la page depuis Bureau (ses accès :
+// trésorerie, secrétariat, technique, communication, événements) ; pas la vitrine, le sponsoring, ni sa propre fonction
+export const VP_FNS = ['Trésorier', 'Trésorier adjoint', 'Secrétaire', 'Secrétaire adjoint', 'Correspondant licences', 'Correspondant rencontres', 'Directeur technique', 'Chargé de communication', 'Responsable événements'];
+hooks.vpMode = () => vpMode(); hooks.VPK = VPK; hooks.VP_FNS = VP_FNS;
+const ptabsNow = () => (vpMode() ? PTABS.filter(([k]) => k !== 'vitrine') : PTABS);
+const ptabNow = () => { const t = S.ptab === 'qui' ? 'bureau' : S.ptab || 'ensemble'; return ptabsNow().some(([k]) => k === t) ? t : 'ensemble'; };
 // N° 116 : les onglets du président au bas du bloc bleu de l'en-tête, juste sous les casquettes
 export function presidentTabs() {
   const t = ptabNow();
   const vp = toValidate().length + (hooks.vitReqNew ? hooks.vitReqNew() : 0); // bêta 1.9.7 · n° 318 : + demandes de la vitrine
-  return `<nav class="ttabs" aria-label="Espace du président">${PTABS.map(([k, l]) => `<button data-act="ptab" data-v="${k}" ${t === k ? 'aria-current="page"' : ''}>${l}${k === 'demandes' && vp ? ` <span class="tn">${vp}</span>` : ''}</button>`).join('')}</nav>`;
+  return `<nav class="ttabs" aria-label="${vpMode() ? 'Espace du vice-président' : 'Espace du président'}">${ptabsNow().map(([k, l]) => `<button data-act="ptab" data-v="${k}" ${t === k ? 'aria-current="page"' : ''}>${l}${k === 'demandes' && vp ? ` <span class="tn">${vp}</span>` : ''}</button>`).join('')}</nav>`;
 }
 hooks.presTabsHtml = () => presidentTabs(); // bêta 1.1.0 : bandeau de gauche dans la page d'une fonction (js/v515.js)
 export function presidentSpace310() {
@@ -203,10 +225,11 @@ export function presidentSpace310() {
   let h = '';
   // bêta 1.1.0 · n° 244 : Vue d'ensemble « pro », Bureau et Équipes (js/b110.js) ; le suivi d'avant reste sous la Vue d'ensemble
   if (t === 'ensemble') h += hooks.presVue(presidentOverview());
-  else if (t === 'bureau') h += hooks.presBureau(quiView());
+  else if (t === 'bureau') h += (vpMode() ? hooks.presBureau('', true) : hooks.presBureau(quiView())) + (hooks.membersBlock ? hooks.membersBlock() : ''); // bêta 1.16.0 : en lecture pour le vice-président // bêta 1.11.0 : la liste des membres du club, ici et plus dans l'onglet Club
   else if (t === 'equipes') h += hooks.presEquipes(teamToolsBlock(true));
-  else if (t === 'demandes') { h += hooks.attestReqBlock ? hooks.attestReqBlock() : ''; const vb = hooks.vitReqBlock ? hooks.vitReqBlock() : ''; h += vb; /* bêta 1.9.7 · n° 318 */ const vp = toValidate(); h += vp.length ? `<div class="card lift">${pendRows(vp)}</div><p class="note">Toi seul valides les demandes des membres du bureau. Le secrétariat et les coachs valident aussi les autres.</p>` : vb ? '' : '<p class="empty">Aucune demande à valider.</p>'; }
-  else if (t === 'reglages') h += reglagesView();
+  else if (t === 'effectif') h += hooks.presEffectif(); // bêta 1.15.1 · n° 337
+  else if (t === 'demandes') { h += hooks.attestReqBlock ? hooks.attestReqBlock() : ''; const vb = hooks.vitReqBlock ? hooks.vitReqBlock() : ''; h += vb; /* bêta 1.9.7 · n° 318 */ const vp = toValidate(); h += vp.length ? `<div class="card lift">${pendRows(vp)}</div><p class="note">${vpMode() ? 'Les demandes des membres du bureau sont validées par le président.' : 'Toi seul valides les demandes des membres du bureau. Le secrétariat et les coachs valident aussi les autres.'}</p>` : vb ? '' : '<p class="empty">Aucune demande à valider.</p>'; }
+  else if (t === 'reglages') h += vpMode() ? vpReglages() : reglagesView();
   else if (t === 'vitrine') h += hooks.vitrineSpace ? hooks.vitrineSpace('president') : ''; // bêta 1.9.0 · n° 311
   else h += journalBody();
   return h;
@@ -227,6 +250,12 @@ function quiView() {
   }).join('');
   h += `<button class="btn" data-act="fonctions">${icon('user', 20)}Fonctions du bureau (nommer, retirer, accès en plus)</button>` + rightsNote();
   return h;
+}
+// bêta 1.16.0 : Réglages du vice-président (fiche du club, blason et couleurs, contacts) ; le reste au président
+function vpReglages() {
+  return `<div class="sec"><h2>Club</h2></div>${hooks.clubIdForm ? hooks.clubIdForm() : ''}` + brandBlock() + contactsBlock()
+    + `<p class="note">La visibilité du club, les droits, le passage de saison, les gymnases, les attestations et la zone sensible restent au président.</p>`
+    + trashBlock(); // bêta 1.17.0 (audit 21c, 1.1) : la corbeille du club, comme avant la 1.16.0
 }
 function reglagesView() {
   const c = club(), ad = adultMembers().filter((u) => u !== S.me.id), off = S.poffer;
@@ -257,10 +286,12 @@ function journalBody() {
 // Espace d'une fonction vu par le président (dépliant « Bureau ») : ses actions restent à son nom
 function fviewView(v) {
   const f = v.f;
+  const vp = !isPresident() && isVP(); // bêta 1.17.0 : le vice-président ouvre aussi la page des fonctions de ses accès
+  if (vp && !VP_FNS.includes(f)) return { head: header({ back: true, kicker: 'Espace Vice-président · Bureau', title: esc(fl(f)) }), body: '<p class="empty">Cette page est réservée au président.</p>' };
   const o = hooks.fnSpace ? hooks.fnSpace(f, false) : null; // 4.4.0 (n° 114) : même présentation que la personne qui a la fonction
   // n° 133 : la casquette « Président » reste allumée (en jaune) : on voit tout de suite qu'on est ici grâce à elle
-  if (isPresident()) S.casq = 'president';
-  return { head: header({ back: true, kicker: 'Espace Président · Bureau', title: esc(fl(f)), casq: casqTabs() || (isPresident() ? `<div class="casq" role="tablist" aria-label="Mes rôles"><button role="tab" data-act="casq" data-v="president" aria-selected="true">${casqIcon('president')}<span>Président</span>${hooks.roleBadge ? hooks.roleBadge('president') : ''}</button></div>` : ''), tabs: o?.tabs || '' }), body: (o && o.body.includes('class="fap"') ? '' : `<div class="card pale"><p class="note" style="margin:0">Tu vois l’espace « ${esc(fl(f))} » avec ton compte : ce que tu fais ici est inscrit au journal <b>à ton nom</b>.${holder(f).length ? ' Titulaire : ' + esc(holder(f).join(', ')) + '.' : ' Personne n’a cette fonction : c’est toi qui t’en occupes.'}</p></div>`) + (o ? o.body : fonctionSpace(f, true)) }; // bêta 1.1.0 : sur l'Aperçu, la carte de la personne le dit déjà
+  if (isPresident()) S.casq = 'president'; else if (vp) S.casq = VPK;
+  return { head: header({ back: true, kicker: vp ? 'Espace Vice-président · Bureau' : 'Espace Président · Bureau', title: esc(fl(f)), casq: casqTabs() || (isPresident() ? `<div class="casq" role="tablist" aria-label="Mes rôles"><button role="tab" data-act="casq" data-v="president" aria-selected="true">${casqIcon('president')}<span>Président</span>${hooks.roleBadge ? hooks.roleBadge('president') : ''}</button></div>` : ''), tabs: o?.tabs || '' }), body: (o && o.body.includes('class="fap"') ? '' : `<div class="card pale"><p class="note" style="margin:0">Tu vois l’espace « ${esc(fl(f))} » avec ton compte : ce que tu fais ici est inscrit au journal <b>à ton nom</b>.${holder(f).length ? ' Titulaire : ' + esc(holder(f).join(', ')) + '.' : (vp ? ' Personne n’a cette fonction pour l’instant.' : ' Personne n’a cette fonction : c’est toi qui t’en occupes.')}</p></div>`) + (o ? o.body : fonctionSpace(f, true)) }; // bêta 1.1.0 : sur l'Aperçu, la carte de la personne le dit déjà
 }
 
 // ---------- contact licences (sans tout le Secrétariat) ----------
@@ -298,7 +329,7 @@ export const V310_VIEWS = { tspace: tspaceView, fview: fviewView };
 // ---------- actions ----------
 Object.assign(ACTIONS, {
   // n° 132 : ouvre le dépliant « Équipes » de la vue d'ensemble, formulaire « Créer une équipe » déplié
-  tcreateopen: () => { S.ptab = 'equipes'; S.eqsub = 'outils'; S.tcreate = true; if (S.view?.type !== 'espace' || S.casq !== 'president') { S.casq = 'president'; S.view = { type: 'espace' }; } render(true); const d = document.querySelector('details[data-tcreate]'); if (d) { d.scrollIntoView({ block: 'start', behavior: 'smooth' }); d.querySelector('select,input')?.focus({ preventScroll: true }); } },
+  tcreateopen: () => { S.ptab = 'equipes'; S.eqsub = 'outils'; S.tcreate = true; if (S.view?.type !== 'espace' || S.casq !== presK()) { S.casq = presK(); S.view = { type: 'espace' }; } render(true); const d = document.querySelector('details[data-tcreate]'); if (d) { d.scrollIntoView({ block: 'start', behavior: 'smooth' }); d.querySelector('select,input')?.focus({ preventScroll: true }); } },
   // Ouvrir l'espace d'une équipe (depuis la liste des équipes du coach ou le dépliant « Équipes » du président)
   tsopen: (el, d) => { S.sel = null; S.tsp = d.id; S.view = { type: 'tspace', id: d.id, tab: 'planifier' }; render(); },
   // Onglets du bandeau : Pointer · Planifier · Préparer · Stats · Effectif (sans empiler les onglets dans le bouton Retour)
@@ -315,7 +346,7 @@ Object.assign(ACTIONS, {
     S.tsp = tid; S.sel = null; if (wasIn) S.noStack = true;
     if (tab === 'stats') { S.st = { team: tid, period: S.st?.period || 'saison', all: !coachOf(tid) && canAllStats() }; // n° 286 : équipe ouverte depuis l'espace président
       S.view = { type: 'stats' }; render(); await ACTIONS.stteam(el, { id: tid }); return; }
-    if (tab === 'effectif') { S.view = { type: 'team', id: tid }; render(); return; }
+    if (tab === 'effectif' || tab === 'reglages') { S.view = { type: 'team', id: tid, part: tab }; render(); return; } // bêta 1.12.1 : Effectif et Réglages, deux onglets de la même fiche
     S.view = { type: 'tspace', id: tid, tab }; render();
   },
   paytap: () => toast('Le paiement en ligne arrive bientôt. En attendant, règle ta cotisation directement auprès du club.'),
@@ -323,10 +354,10 @@ Object.assign(ACTIONS, {
   casqdefno: () => { S.defAsk = null; render(true); },
   tflt: (el, d) => { // bêta 1.0.1 · n° 261
     S.tflt = d.v || null; S.ptab = 'equipes'; S.eqsub = null; // bêta 1.1.0 · n° 244 : l'onglet Équipes, filtré
-    if (S.view?.type !== 'espace' || S.casq !== 'president') { S.casq = 'president'; S.view = { type: 'espace' }; }
+    if (S.view?.type !== 'espace' || S.casq !== presK()) { S.casq = presK(); S.view = { type: 'espace' }; }
     render(true);
   },
-  ptab: (el, d) => { S.tflt = null; S.ptab = d.v === 'qui' ? 'bureau' : d.v; S.eqsub = null; window.scrollTo(0, 0); if (d.v === 'journal') S.journal = undefined; if (S.view?.type !== 'espace' || S.casq !== 'president') { S.casq = 'president'; S.view = { type: 'espace' }; } render(true); },
+  ptab: (el, d) => { S.tflt = null; S.ptab = d.v === 'qui' ? 'bureau' : d.v; S.eqsub = null; window.scrollTo(0, 0); if (d.v === 'journal') S.journal = undefined; if (S.view?.type !== 'espace' || S.casq !== presK()) { S.casq = presK(); S.view = { type: 'espace' }; } render(true); },
   fview: (el, d) => { if (d.tab) { S.ftabs = S.ftabs || {}; S.ftabs['v:' + d.v] = d.tab; } S.view = { type: 'fview', f: d.v, id: d.v }; render(); }, // bêta 1.1.0 : ouvrir directement un onglet (data-tab)
   poffer: async () => {
     const u = document.getElementById('pto')?.value; if (!u) return toast('Choisis la personne.');
@@ -352,3 +383,4 @@ document.addEventListener('change', async (e) => {
 });
 // Dépliants « Bureau » et « Équipes » : on garde celui qui est ouvert
 document.addEventListener('toggle', (e) => { const f = e.target?.dataset?.pfold; if (f) S.pfold = e.target.open ? f : (S.pfold === f ? null : S.pfold); }, true);
+hooks.presK = presK; // bêta 1.16.0

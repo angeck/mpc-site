@@ -1,18 +1,19 @@
 // mypocketclub · onglet Équipe, fiche d'équipe, ajout et import de joueurs (n° 7, 8, 26).
 import {
   hooks, S, sb, esc, run, toast, render, refresh, armed, isArmed, ACTIONS, FORMS, INPUTS, CHANGES, catsFor, club, GENRES, SEASON, NEXT_SEASON, XLSX_URL, seasonAfter,
-  active, isBoard, isPresident, coachOf, team, teamName, myTeamIds, myPlayers, playersOfTeam, pname, adminOf, toValidate, niceFirst, niceLast, norm,
+  active, isBoard, isPresident, isVP, hasArea, coachOf, team, teamName, myTeamIds, myPlayers, playersOfTeam, pname, adminOf, toValidate, niceFirst, niceLast, norm,
   loadJs, plural, fmtShort, evTeams, follows, mySelf, myKids, pl,
 } from './core.js';
 import { entTag } from './core.js';
 import { backAfterDelete } from './core.js';
 export { importFile };
-import { smartParse, analyse, fromMapping, doubts, COLS, decodeText, bestSheet } from './importer.js';
+import { smartParse, analyse, fromMapping, doubts, COLS, decodeText, sheetsOf, pickSheet } from './importer.js';
 import { icon, delBtn, field, crest } from './ui.js';
 import { evCard, upcoming } from './agenda.js';
 import { partnerBlock } from './v35.js';
 import { pendRows } from './club.js';
 import { statusPills, presence } from './joueur.js';
+import { plSearch, plMatch, plNone } from './b1140.js'; // bêta 1.14.0 · n° 332
 import { coachEntry } from './coach.js';
 import { seasonBlock } from './v410.js';
 import { topFollowed } from './v37.js';
@@ -41,11 +42,17 @@ export function teamRoster(tid) {
   // n° 118 : chaque joueur de l'Effectif ouvre sa fiche (modifiable dans l'espace de l'équipe, en lecture seule ailleurs)
   // n° 199 : les renforts de l'équipe sont signalés dans l'Effectif (mention « Renfort », état de la demande), vus de l'encadrement seulement
   const rf = hooks.renfortRows && (isBoard() || coachOf(tid)) ? hooks.renfortRows(tid) : { ids: new Set(), extra: () => '' };
-  const sub = (p) => (p.player && rf.ids.has(p.player) ? 'Joueur · Renfort' : 'Joueur');
-  const pline = (p) => (p.player && pl(p.player) ? `<button class="row" data-act="player" data-id="${p.player}">${av(p)}<span class="g">${esc(p.name)}<small>${sub(p)}</small></span><span class="chev"></span></button>` : line(p, sub(p)));
+  // bêta 1.11.0 : l'onglet Équipe est devenu la page de l'équipe ; l'encadrement retrouve ici photo, numéro, poste, présence et licence
+  const staff = isBoard() || coachOf(tid);
+  const extra = (p) => { if (!staff || !p.player || !pl(p.player)) return []; const pr = presence(p.player), a = adminOf(p.player), cs = hooks.teamCardSub ? hooks.teamCardSub(tid, p.player) : '';
+    return [cs, pr.n ? 'présence ' + Math.round((100 * pr.ok) / pr.n) + ' %' : '', a?.licence_state || '', pl(p.player).birth_date ? '' : 'date de naissance à compléter']; };
+  const sub = (p) => [p.player && rf.ids.has(p.player) ? 'Joueur · Renfort' : 'Joueur', ...extra(p)].filter(Boolean).join(' · ');
+  const face = (p) => (staff && p.player && hooks.teamCardFace ? hooks.teamCardFace(tid, p.player, p.name.split(' ').map((w) => w[0]).slice(0, 2).join('')) : '');
+  const pline = (p) => (p.player && pl(p.player) ? `<button class="row" data-act="player" data-id="${p.player}">${face(p) || av(p)}<span class="g">${esc(p.name)}<small>${sub(p)}</small></span><span class="chev"></span></button>` : line(p, sub(p)));
   const rfExtra = rf.extra(new Set(players.map((p) => p.player).filter(Boolean)));
+  const shown = players.filter((p) => plMatch('team', p.name)), qOn = (S.plq_team || '').trim(); // bêta 1.14.0 · n° 332 : recherche dans l'effectif
   return `<div class="sec"><h2>Coachs</h2><span class="det">${coaches.length}</span></div><div class="card"><div class="list">${coaches.length ? coaches.map((p) => line(p, p.tags.some((x) => x.assistant) ? 'Coach assistant' : 'Coach')).join('') : '<p class="empty">Pas encore de coach.</p>'}</div></div>
-  <div class="sec"><h2>Effectif</h2><span class="det">${plural(players.length, 'joueur')}</span></div><div class="card"><div class="list">${players.length || rfExtra ? players.map(pline).join('') + rfExtra : '<p class="empty">Aucun joueur pour l’instant.</p>'}</div></div><p class="note">Les parents figurent sur la fiche de leur enfant.${rf.ids.size || rfExtra ? ' Les renforts ne comptent ni dans les licenciés ni dans les cotisations.' : ''}</p>`;
+  <div class="sec"><h2>Effectif</h2><span class="det">${plural(players.length, 'joueur')}</span></div>${plSearch('team', players.length)}<div class="card"><div class="list">${qOn ? shown.map(pline).join('') || plNone('team') : players.length || rfExtra ? players.map(pline).join('') + rfExtra : '<p class="empty">Aucun joueur pour l’instant.</p>'}</div></div><p class="note">Les parents figurent sur la fiche de leur enfant.${rf.ids.size || rfExtra ? ' Les renforts ne comptent ni dans les licenciés ni dans les cotisations.' : ''}</p>`;
 }
 const cteam = (tid) => S.cteams.find((x) => x.id === tid);
 // Vue d'une équipe suivie ou d'une autre équipe du club (sans les joueurs ni leur nombre, n° 41)
@@ -66,28 +73,7 @@ function coachLine(tid, full) {
   return `<p class="note">${cs.length > 1 ? 'Coachs' : 'Coach'} : ${cs.map((p) => esc(full ? p.name : short(p)) + (p.tags.some((x) => x.assistant) ? ' (assistant)' : '')).join(' · ')}</p>`;
 }
 // Coach de l'équipe : liste « Joueurs » en noms complets, chiffres de l'effectif en une ligne au-dessus
-function coachBlock(tid) {
-  const ps = playersOfTeam(tid).sort((a, b) => pname(a).localeCompare(pname(b), 'fr'));
-  const next = upcoming(S.events.filter((e) => evTeams(e).includes(tid) && !e.cancelled && ['Entraînement', 'Match', 'Plateau', 'Tournoi'].includes(e.type)))[0];
-  let h = '';
-  if (next) h += `<div class="card yellow"><span class="kick" style="color:var(--pc-texte-ecran)">Prochaine séance</span><b style="font-family:var(--pc-titre);font-size:24px;line-height:1.05">${esc(next.title)}</b><span>${esc(fmtShort(next.starts_at))}${next.place ? ' · ' + esc(next.place) : ''}</span></div>`; // n° 88 : l'appel se fait depuis l'Accueil (carte du jour) ou l'Espace coach
-  const ad = ps.map((p) => adminOf(p.id)), lic = ad.filter((a) => a?.licence_state === 'Licencié').length, pre = ad.filter((a) => /^Préinscrit/.test(a?.licence_state || '')).length;
-  const withFee = ad.filter((a) => a && a.fee_amount != null), paid = withFee.filter((a) => +a.fee_paid >= +a.fee_amount).length, noBirth = ps.filter((p) => !p.birth_date).length;
-  const sum = [plural(ps.length, 'joueur'), plural(lic, 'licencié'), plural(pre, 'préinscrit'), withFee.length ? `cotisations ${paid}/${withFee.length} payées` : ''].filter(Boolean).join(' · ');
-  h += `<div class="sec"><h2>Joueurs</h2><span class="det">${ps.length}</span></div><p class="note" style="margin:-4px 0 0">${esc(sum)}</p>`;
-  if (noBirth) h += `<div class="card warn"><b>${plural(noBirth, 'date de naissance manque', 'dates de naissance manquent')}</b><span class="note" style="color:var(--pc-texte-ecran)">Sans elle, le joueur est traité comme mineur pour les autorisations.</span></div>`;
-  h += `<div class="card"><div class="list">${ps.length ? ps.map((p) => { const pr = presence(p.id), a = adminOf(p.id); return `<button class="row" data-act="player" data-id="${p.id}"><span class="g">${esc(pname(p))}<small>${[pr.n ? 'présence ' + Math.round((100 * pr.ok) / pr.n) + ' %' : '', a?.licence_state || '', p.birth_date ? '' : 'date de naissance à compléter'].filter(Boolean).join(' · ')}</small></span><span class="chev"></span></button>`; }).join('') : '<p class="empty">Aucune fiche joueur. Ajoute tes joueurs depuis ton espace coach.</p>'}</div></div>`;
-  return h + coachLine(tid, true);
-}
-// Parent ou joueur de l'équipe : une seule liste en « Prénom N. » (cahier des charges § 6) ; ses propres fiches restent ouvrables
-function familyBlock(tid) {
-  const ps = people(S.roster.filter((x) => x.team_id === tid && x.kind === 'joueur')).sort((a, b) => a.first.localeCompare(b.first, 'fr'));
-  const mineIds = new Set(myPlayers().map((p) => p.id));
-  let h = `<div class="sec"><h2>Joueurs</h2><span class="det">${ps.length}</span></div><div class="card"><div class="list">`;
-  h += ps.length ? ps.map((p) => { const own = p.player && mineIds.has(p.player), label = esc(short(p)), av = `<span class="avatar">${esc(initialsOf(p.name))}</span>`;
-    return own ? `<button class="row" data-act="player" data-id="${p.player}">${av}<span class="g">${label}<small>${pl(p.player)?.user_id === S.me.id ? 'Moi' : 'Mon enfant'}</small></span><span class="chev"></span></button>` : `<div class="row static">${av}<span class="g">${label}</span></div>`; }).join('') : '<p class="empty">Aucun joueur pour l’instant.</p>';
-  return h + `</div></div>` + coachLine(tid, false);
-}
+// bêta 1.11.0 : les anciennes listes de l'onglet Équipe (coach, famille) sont retirées ; l'encadrement a l'effectif (teamRoster), la famille ses fiches (Mes enfants, Mon profil)
 const initialsOf = (n) => String(n || '').split(' ').map((w) => w[0]).slice(0, 2).join('');
 // Personne sans équipe (supporteur surtout) : message positif, équipes du club à suivre, top 5 des équipes les plus suivies
 function startFollow() {
@@ -98,21 +84,17 @@ function startFollow() {
 }
 export function teamTab() {
   const mine = myTeamIds().filter((t) => team(t)), fol = S.follows.filter((t) => team(t) && !mine.includes(t)), ids = mine.concat(fol);
-  if (!ids.length) { S.teamSel = null; return kidsBlock() + coachEntry() + startFollow() + '<button class="btn ghost" data-act="rqgo">Demander un rôle dans une équipe</button>'; }
+  // bêta 1.11.0 : une équipe touchée dans l'onglet Club, ni à moi ni suivie : aperçu, avec « Suivre »
+  const peek = S.teamPeek && team(S.teamPeek) && !ids.includes(S.teamPeek) ? S.teamPeek : null; if (!peek) S.teamPeek = null; else ids.push(peek);
+  // bêta 1.11.0 (claude/75 E) : plus de fiches ici (elles sont dans les rôles Mon profil, Mes enfants, Coach et bureau) ;
+  // l'onglet montre la vue simplifiée de la page de l'équipe de la vitrine, avec un bouton vers la page complète
+  if (!ids.length) { S.teamSel = null; return startFollow() + '<button class="btn ghost" data-act="rqgo">Demander un rôle dans une équipe</button>'; }
   if (!ids.includes(S.teamSel)) S.teamSel = ids[0];
-  const tid = S.teamSel, coach = coachOf(tid);
-  let h = kidsBlock() + coachEntry();
-  // n° 93 : chaque équipe une seule fois, même avec plusieurs profils (coach et parent dans la même équipe, etc.)
-  if (ids.length > 1) h += `<div class="chips">${ids.map((i) => `<button class="chip" data-act="teamsel" data-id="${i}" aria-pressed="${i === tid}">${esc(teamName(i))}${fol.includes(i) ? ' · Suivie' : ''}</button>`).join('')}</div>`;
-  if (fol.includes(tid)) return h + '<span class="pill blue">Équipe suivie</span>' + followView(tid) + '<button class="btn ghost" data-act="tab" data-i="4">Suivre une autre équipe du club</button>';
-  const vp = toValidate().filter((m) => m.team_id === tid);
-  if (vp.length) h += `<div class="sec"><h2>Demandes à valider</h2><span class="pill wait">${vp.length}</span></div><div class="card">${pendRows(vp)}</div>`;
-  const evs = upcoming(S.events.filter((e) => evTeams(e).includes(tid)));
-  const rdv = `<div class="sec"><h2>Prochains rendez-vous</h2>${coach ? `<button data-act="evnew" data-team="${tid}">${icon('plus', 18)} Ajouter</button>` : ''}</div>` + (evs.length ? evs.slice(0, 5).map((e) => evCard(e, { answer: true })).join('') : '<p class="empty">Aucun rendez-vous prévu pour l’équipe.</p>');
-  // coach de l'équipe : liste complète ; sinon (parent, joueur, et bureau dans ce rôle) : « Prénom N. » ; le détail pour le bureau reste dans « Gestion du club »
-  h += coach ? coachBlock(tid) + rdv : rdv + familyBlock(tid);
-  h += seasonBlock(tid); // n° 77
-  return h + `<button class="btn ghost" data-act="team" data-id="${tid}">Fiche de l'équipe ${esc(teamName(tid))}</button>`;
+  const tid = S.teamSel;
+  let h = ids.length > 1 ? `<div class="chips">${ids.map((i) => `<button class="chip" data-act="teamsel" data-id="${i}" aria-pressed="${i === tid}">${esc(teamName(i))}${fol.includes(i) ? ' · Suivie' : i === peek ? ' · Aperçu' : ''}</button>`).join('')}</div>` : '';
+  if (hooks.teamView) h += hooks.teamView(tid);
+  if (fol.includes(tid) || tid === peek) h += followBtn(tid);
+  return h;
 }
 
 // ---------- fiche d'équipe ----------
@@ -133,9 +115,15 @@ export function teamPage(tid) {
   // bêta 1.6.0 · n° 78 : équipe d'un autre club en entente : les réglages restent au club porteur, ses coachs gardent leurs droits
   const board = isBoard() && !t.foreign, coach = coachOf(tid), ct = cteam(tid);
   if (!board && !coach && !myTeamIds().includes(tid)) return followView(tid);
-  let h = `<div class="card lift">${ct && ct.coaches != null ? `<div class="chips"><span class="pill blue">Coachs : ${ct.coaches}</span><span class="pill blue">Effectif : ${plural(ct.players, 'joueur')}</span></div>` : ''}<div class="kick">Créneaux et gymnase</div><div>${esc(t.slots || 'Non renseignés')}</div>${t.state === 'Fantôme' ? `<span class="pill wait">Fantôme · en attente de validation</span><p class="note">Visible du bureau et de ses coachs seulement, aucune notification. Les familles la verront une fois validée.</p>${!S.tsp ? '' : `<button class="btn main ${isArmed('tv' + tid) ? 'ink' : ''}" data-act="tvisible" data-id="${tid}">${isArmed('tv' + tid) ? "Confirmer : l'équipe devient visible des familles" : "Rendre l'équipe visible"}</button>`}` : t.state === 'Archivée' ? '<span class="pill">Archivée</span>' : ''}${!myTeamIds().includes(tid) ? followBtn(tid) : ''}</div>`;
+  // bêta 1.12.1 (claude/40b) : la fiche a deux onglets de la page de l'équipe, Effectif et Réglages ; ouverte d'ailleurs, elle montre tout
+  const part = S.view?.type === 'team' && S.view.id === tid ? S.view.part : null, E = part !== 'reglages', R = part !== 'effectif';
+  // gérer l'équipe : son coach, et le bureau qui gère les équipes ou les licences ; les autres fonctions du bureau la voient en lecture
+  const gest = coach || (board && (isPresident() || isVP() || hasArea('technique') || hasArea('secretariat')));
+  let h = !E ? '' : `<div class="card lift">${ct && ct.coaches != null ? `<div class="chips"><span class="pill blue">Coachs : ${ct.coaches}</span><span class="pill blue">Effectif : ${plural(ct.players, 'joueur')}</span></div>` : ''}<div class="kick">Créneaux et gymnase</div><div>${esc(t.slots || 'Non renseignés')}</div>${t.state === 'Fantôme' ? `<span class="pill wait">Fantôme · en attente de validation</span><p class="note">Visible du bureau et de ses coachs seulement, aucune notification. Les familles la verront une fois validée.</p>` : t.state === 'Archivée' ? '<span class="pill">Archivée</span>' : ''}${!myTeamIds().includes(tid) ? followBtn(tid) : ''}</div>`;
+  // bêta 1.17.0 (audit claude/21c, 2.6) : « Rendre l'équipe visible » passe dans Réglages (comme sur la maquette validée)
+  if (R && t.state === 'Fantôme' && S.tsp) h += `<div class="card">${E ? '' : '<span class="pill wait">Fantôme · en attente de validation</span>'}<button class="btn main ${isArmed('tv' + tid) ? 'ink' : ''}" data-act="tvisible" data-id="${tid}">${isArmed('tv' + tid) ? "Confirmer : l'équipe devient visible des familles" : "Rendre l'équipe visible"}</button></div>`;
   // n° 113 (n° 101 point 2) : la fiche reste consultable ; les boutons de gestion sont dans l'espace de l'équipe (onglet Effectif)
-  const manage = (board || coach) && !!S.tsp;
+  const manage = gest && !!S.tsp;
   // 5.2.1 : tant que l'équipe n'a pas de coach, « Nommer un coach » passe en haut de la page, déplié ; ensuite il reprend sa place plus bas
   const hasCoach = ct && ct.coaches != null ? ct.coaches > 0 : S.members.some((m) => m.team_id === tid && m.role === 'coach' && m.status === 'active');
   let nom = '';
@@ -145,20 +133,21 @@ export function teamPage(tid) {
     if (cands === undefined) loadCands(tid);
     nom = `<details class="card"${hasCoach ? '' : ' open'}><summary>${board ? 'Nommer un coach ou un assistant' : 'Ajouter un coach assistant'}</summary><form id="coachf" data-id="${tid}" class="stack">${field('cfu', 'Adulte du club', `<select id="cfu" name="user" ${cands && cands.length ? '' : 'disabled'}>${cands ? cands.map((x) => `<option value="${x.uid}">${esc(x.label)}</option>`).join('') || '<option value="">Aucun autre adulte dans le club</option>' : '<option value="">Chargement…</option>'}</select>`)}${board ? '<label class="check"><input type="checkbox" name="assistant"><span>Coach assistant</span></label>' : '<input type="hidden" name="assistant" value="on">'}<button class="btn main" type="submit" ${cands && cands.length ? '' : 'disabled'}>Nommer</button><p class="note">Tous les adultes membres du club (ils ont rejoint avec le code). Coach et coach assistant sont réservés aux adultes.</p></form></details>`;
   }
-  if (manage && !hasCoach) h += nom;
+  if (R && manage && !hasCoach) h += nom;
   if ((board || coach) && !S.tsp) h += `<button class="btn" data-act="tsgo" data-id="${tid}" data-tab="effectif">${icon('shield', 20)}Gérer dans l'espace de l'équipe</button>`;
   const vp = toValidate().filter((m) => m.team_id === tid);
-  if (manage && vp.length) h += `<div class="sec"><h2>Demandes à valider</h2><span class="pill wait">${vp.length}</span></div><div class="card">${pendRows(vp)}</div>`;
-  if (manage) h += (t.foreign ? `<div class="card pale"><b>Équipe en entente</b><p class="note" style="margin:0">Équipe de ${esc((S.entNames || {})[tid] || 'l’autre club')}, en entente avec ton club. Ses réglages et l’entente se gèrent dans ce club ; tu gardes tous tes droits de coach.</p></div>` : partnerBlock(t)) + (hooks.teamExtra ? hooks.teamExtra(tid) : '');
-  if (manage) {
-    h += `<button class="btn main" data-act="import" data-id="${tid}">${icon('plus', 20)}Ajouter des joueurs (un par un, liste, Excel, photo)</button>`;
-    h += `<details class="card"><summary>${board ? "Réglages de l'équipe" : "Créneaux de l'équipe"}</summary>${board ? teamForm(t, 'teamedit') : `<form id="teamslots" data-id="${tid}" class="stack">${field('tsl', 'Créneaux et gymnase', `<input id="tsl" name="slots" value="${esc(t.slots || '')}">`)}<button class="btn main" type="submit">Enregistrer</button></form>`}${t.partner_hidden && (t.partner_state || 'aucune') === 'aucune' ? `<button class="btn ghost small" data-act="pfshow" data-id="${tid}">Réafficher « Équipe en entente ? »</button>` : ''}</details>`;
+  if (E && manage && vp.length) h += `<div class="sec"><h2>Demandes à valider</h2><span class="pill wait">${vp.length}</span></div><div class="card">${pendRows(vp)}</div>`;
+  if (R && manage) h += (t.foreign ? `<div class="card pale"><b>Équipe en entente</b><p class="note" style="margin:0">Équipe de ${esc((S.entNames || {})[tid] || 'l’autre club')}, en entente avec ton club. Ses réglages et l’entente se gèrent dans ce club ; tu gardes tous tes droits de coach.</p></div>` : partnerBlock(t)) + (hooks.teamExtra ? hooks.teamExtra(tid) : '');
+  if (E && manage) h += `<button class="btn main" data-act="import" data-id="${tid}">${icon('plus', 20)}Ajouter des joueurs (un par un, liste, Excel, photo)</button>`;
+  if (R && manage) {
+    h += `<details class="card"${part === 'reglages' ? ' open' : ''}><summary>${board ? "Réglages de l'équipe" : "Créneaux de l'équipe"}</summary>${board ? teamForm(t, 'teamedit') : `<form id="teamslots" data-id="${tid}" class="stack">${field('tsl', 'Créneaux et gymnase', `<input id="tsl" name="slots" value="${esc(t.slots || '')}">`)}<button class="btn main" type="submit">Enregistrer</button></form>`}${t.partner_hidden && (t.partner_state || 'aucune') === 'aucune' ? `<button class="btn ghost small" data-act="pfshow" data-id="${tid}">Réafficher « Équipe en entente ? »</button>` : ''}</details>`;
     if (hasCoach) h += nom;
   }
-  if (board && manage) h += `<div class="btns">${t.state === 'Visible' ? `<button class="btn ghost small" data-act="tstate" data-id="${tid}" data-v="Fantôme">Repasser en mode fantôme</button>` : ''}${t.state !== 'Archivée' ? `<button class="btn ghost small ${isArmed('rn' + tid) ? 'danger armed' : ''}" data-act="trenew" data-id="${tid}">${isArmed('rn' + tid) ? `Confirmer : archiver et recréer pour ${seasonAfter(t.season)}` : `Archiver et reconduire pour ${seasonAfter(t.season)}`}</button>` : ''}</div>`;
+  if (R && board && manage) h += `<div class="btns">${t.state === 'Visible' ? `<button class="btn ghost small" data-act="tstate" data-id="${tid}" data-v="Fantôme">Repasser en mode fantôme</button>` : ''}${t.state !== 'Archivée' ? `<button class="btn ghost small ${isArmed('rn' + tid) ? 'danger armed' : ''}" data-act="trenew" data-id="${tid}">${isArmed('rn' + tid) ? `Confirmer : archiver et recréer pour ${seasonAfter(t.season)}` : `Archiver et reconduire pour ${seasonAfter(t.season)}`}</button>` : ''}</div>`;
   // n° 103 : « Supprimer (doublon) », séparé d'« Archiver », pour le président et le bureau Technique (corbeille 30 jours, restaurable)
-  if (canTrashTeam() && manage) h += `<div class="sec"><h2>Équipe en double ?</h2></div><div class="card"><p class="note" style="margin:0">Pour une équipe créée deux fois. Elle part à la corbeille pendant 30 jours : le bureau peut la restaurer. Pour la fin de saison, utilise plutôt « Archiver et reconduire ».</p>${dupBtn(tid)}</div>`;
-  return h + (board || coach ? teamRoster(tid) : ''); // n° 93 : la liste des familles est dans l'onglet Équipe, pas en double ici
+  if (R && canTrashTeam() && manage) h += `<div class="sec"><h2>Équipe en double ?</h2></div><div class="card"><p class="note" style="margin:0">Pour une équipe créée deux fois. Elle part à la corbeille pendant 30 jours : le bureau peut la restaurer. Pour la fin de saison, utilise plutôt « Archiver et reconduire ».</p>${dupBtn(tid)}</div>`;
+  if (part === 'reglages' && !manage) h += '<p class="empty">Les réglages de l’équipe sont gérés par son coach et le bureau.</p>';
+  return h + (E && (board || coach) ? teamRoster(tid) : ''); // n° 93 : la liste des familles est dans l'onglet Équipe, pas en double ici
 }
 
 // ---------- ajout et import de joueurs ----------
@@ -203,7 +192,9 @@ async function importFile(file) {
     if (/\.(csv|txt)$/i.test(file.name) || /^text\//.test(file.type)) table = decodeText(buf);
     else {
       let X; try { X = await loadXlsx(); } catch { return toast("Lecture d'Excel impossible pour l'instant (connexion ?). Réessaie, ou enregistre le fichier en .csv."); }
-      table = bestSheet(X, X.read(buf, { type: 'array', cellDates: true }));
+      // bêta 1.13.0 · n° 335 : tous les onglets gardés ; celui de l'équipe (ou des joueurs) proposé d'abord, les autres au choix
+      const sh = sheetsOf(X, X.read(buf, { type: 'array', cellDates: true })), k = pickSheet(sh, 'players', teamName(S.imp.tid));
+      S.imp.sheets = sh.length > 1 ? sh : null; S.imp.sheet = k; table = sh[k]?.rows || [];
     }
   } catch (e) { console.error(e); return toast("Fichier illisible : choisis un fichier Excel (.xlsx, .xls), OpenDocument (.ods) ou CSV."); }
   S.imp.photo = false; S.imp.fileName = file.name;
@@ -219,7 +210,12 @@ function mappingScreen(I) {
   const a = I.map;
   return `<div class="card lift"><h3>Quelle colonne est quoi ?</h3><p class="note">Je ne suis pas sûr de toutes les colonnes. Vérifie la proposition, colonne par colonne. Les colonnes « Ignorer » (ville…) ne sont jamais enregistrées.</p>${a.columns.map((c, i) => `<div class="card flat"><div class="det">${c.head ? `En-tête : <b>${esc(c.head)}</b> · ` : ''}Exemples : ${c.sample.map(esc).join(' · ')}</div>${field('mc' + i, 'Cette colonne contient', `<select id="mc${i}" data-impcol="${i}" class="${c.sure ? '' : 'doubt'}">${COLS.map(([k, l]) => `<option value="${k}" ${c.k === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}</div>`).join('')}<button class="btn main" data-act="impmap">Continuer</button></div><button class="btn ghost" data-act="impback">Revenir à la liste</button>`;
 }
+// bêta 1.13.0 · n° 335 : « Onglet lu » quand le fichier en a plusieurs (aussi pour l'import des équipes)
+export const sheetBar = (I, act) => (I && I.sheets && I.sheets.length > 1 ? `<div class="card flat sheetbar"><p class="note" style="margin:0">Le fichier a ${I.sheets.length} onglets. Onglet lu :</p><div class="chips">${I.sheets.map((x, i) => `<button class="chip" data-act="${act}" data-i="${i}" aria-pressed="${i === I.sheet}">${esc(x.name)}</button>`).join('')}</div></div>` : '');
 export function importPage(tid) {
+  const I0 = S.imp; return (I0 && (I0.map || I0.rows) ? sheetBar(I0, 'impsheet') : '') + importPage0(tid);
+}
+function importPage0(tid) {
   const I = S.imp || (S.imp = { tid, text: '', rows: null, matches: {} });
   let h = '';
   if (I.map && !I.rows) return mappingScreen(I);
@@ -259,7 +255,8 @@ Object.assign(ACTIONS, {
   trenew: async (el, d) => { if (!armed('rn' + d.id)) return; const to = seasonAfter(S.teams.find((x) => x.id === d.id)?.season); const n = await run(sb.rpc('renew_team', { p_team: d.id, p_season: to }), `Équipe reconduite pour ${to} (mode fantôme).`); if (n) { S.view = { type: 'team', id: n }; await refresh(); } },
   tdel: async (el, d) => { if (!armed('t' + d.id)) return; if (await run(sb.rpc('trash_item', { p_kind: 'team', p_id: d.id }), 'Équipe mise à la corbeille. Le bureau peut la restaurer pendant 30 jours.')) { backAfterDelete('team', d.id); await refresh(); } },
   import: (el, d) => { S.imp = { tid: d.id, text: '', rows: null, matches: {}, map: null }; S.view = { type: 'import', id: d.id }; render(); },
-  impcheck: async () => { S.imp.photo = S.imp.photo && !!S.imp.text; await readInput(S.imp.text); },
+  impcheck: async () => { S.imp.photo = S.imp.photo && !!S.imp.text; S.imp.sheets = null; await readInput(S.imp.text); },
+  impsheet: async (el, d) => { const I = S.imp; if (!I?.sheets?.[+d.i]) return; I.sheet = +d.i; I.photo = false; I.rows = null; I.map = null; await readInput(I.sheets[+d.i].rows); },
   impmap: async () => { const I = S.imp; if (!I.map.columns.some((c) => ['name', 'first', 'last'].includes(c.k))) return toast('Indique au moins la colonne du nom.'); I.rows = fromMapping(I.map.body, I.map.columns, I.swap); I.map = null; await checkImport(); },
   impdel: (el, d) => { const I = S.imp, M = {}; I.rows.splice(+d.i, 1); Object.keys(I.matches).forEach((k) => { if (+k !== +d.i) M[+k > +d.i ? +k - 1 : +k] = I.matches[k]; }); I.matches = M; render(true); },
   impback: () => { S.imp.rows = null; S.imp.map = null; render(); },

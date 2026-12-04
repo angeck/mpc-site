@@ -32,7 +32,7 @@ export const SPORTS = ['Basket-ball', 'Volley-ball'];
 export const TEAM_TYPES = ['Entraînement', 'Match', 'Plateau', 'Tournoi'];
 // 5.9.0 · n° 226 (Gaël, 13 novembre 2026) : catégories FFBB 2026-2027 (plus de U17 ni de U20) ; le volley a les siennes (FFVolley)
 export const BCATS = ['U7 (baby)', 'U9', 'U11', 'U13', 'U15', 'U18', 'U21', 'Seniors', 'Loisirs', 'Vétérans'];
-export const VCATS = ['M7', 'M9', 'M11', 'M13', 'M15', 'M18', 'M21', 'Seniors', 'Masters'];
+export const VCATS = ['M7', 'M9', 'M11', 'M13', 'M15', 'M18', 'M21', 'Seniors', 'Loisirs', 'Masters']; // bêta 1.15.0 · n° 336 : Loisirs (F, M ou mixte) aussi en volley
 export const catsFor = (sport) => (/volley/i.test(sport || '') ? VCATS : BCATS);
 export const GENRES = ['Féminine', 'Masculine', 'Mixte'];
 // 5.4.0 : la saison se calcule d'après la date (1er juillet au 30 juin) : « 2026-2027 », puis « 2027-2028 », etc.
@@ -160,7 +160,7 @@ export const hasArea = (a) => (S.areas || []).includes(a);
 export const isVP = () => active().some((m) => m.role === 'bureau' && m.fonction === 'Vice-président');
 export const canAllStats = () => isPresident() || isVP() || hasArea('technique');
 export const AREAS = { tresorerie: 'Trésorerie', secretariat: 'Secrétariat', technique: 'Technique', communication: 'Communication', evenements: 'Événements', vitrine: 'Vitrine' }; // bêta 1.9.0 · n° 311 : accès « vitrine »
-export const FONCTIONS = ['Vice-président', 'Secrétaire', 'Secrétaire adjoint', 'Trésorier', 'Trésorier adjoint', 'Directeur technique', 'Correspondant rencontres', 'Correspondant licences', 'Chargé de communication', 'Responsable événements', 'Responsable sponsoring', 'Responsable vitrine', 'Membre du bureau'];
+export const FONCTIONS = ['Vice-président', 'Secrétaire', 'Secrétaire adjoint', 'Trésorier', 'Trésorier adjoint', 'Directeur technique', 'Correspondant rencontres', 'Correspondant licences', 'Chargé de communication', 'Responsable événements', 'Responsable sponsoring', 'Responsable vitrine', 'Gestionnaire de l\'appli', 'Membre du bureau']; // bêta 1.10.0 : « Gestionnaire de l'appli » (claude/75)
 // Casquettes de l'espace (charte du 31 octobre) : Coach, Président, chaque fonction du bureau
 // N° 100 : un coach de plusieurs équipes a une casquette par équipe (« Coach U9 », « Coach Reines », clé « coach:<équipe> ») ;
 // un coach d'une seule équipe garde la casquette « coach », comme avant.
@@ -171,6 +171,9 @@ export function casquettes() {
   if (ct.length) l.push({ k: 'coach', label: 'Coach', pill: 'Coach', teams: ct }); // 5.8.0 · n° 211 : le bouton s'appelle « Coach » ; il ouvre l'équipe, ou la liste des équipes
   if (isPresident()) l.push({ k: 'president', label: 'Président', pill: 'Président' });
   active().filter((m) => m.role === 'bureau').forEach((m) => { const f = m.fonction || 'Membre du bureau'; if (!l.some((x) => x.k === 'f:' + f)) l.push({ k: 'f:' + f, label: fonctionLabel(m), pill: f === 'Membre du bureau' ? (m.title || 'Bureau') : f.replace(/ adjoint$/, '').replace('Responsable ', '').replace('Chargé de ', '') }); });
+  // bêta 1.11.0 (claude/75 E) : « Mon profil » (joueur) et « Mes enfants » (parent de joueur) sont des rôles, rangés après les autres
+  if (mySelf().length) l.push({ k: 'moi', label: 'Mon profil', pill: 'Mon profil' });
+  if (myKids().length) l.push({ k: 'enfants', label: 'Mes enfants', pill: 'Mes enfants' });
   return l;
 }
 export const isCoachCasq = (k) => k === 'coach' || String(k || '').startsWith('coach:');
@@ -228,7 +231,7 @@ export async function loadMe() {
   if (S.clubId) store.set('pc_club', S.clubId);
 }
 // 4.4.0 (n° 114) : la table des fiches ne donne plus les coordonnées (contact du parent importé, contact d'urgence)
-const PLAYER_COLS = 'id,club_id,team_id,user_id,first_name,last_name,birth_date,consents,deleted_at,deleted_by,created_by,created_at,from_partner';
+const PLAYER_COLS = 'id,club_id,team_id,user_id,first_name,last_name,birth_date,consents,deleted_at,deleted_by,created_by,created_at,from_partner,position,apparel_size,photo_path'; // bêta 1.10.0 : poste, taille, photo
 const inList = (q, col, ids) => (ids.length ? q.in(col, ids) : Promise.resolve({ data: [] }));
 export async function loadClub() {
   if (!S.clubId || !isActive()) return;
@@ -283,63 +286,71 @@ export async function loadClub() {
     sb.rpc('group_previews', { p_club: cid }),
     sb.from('club_contacts').select('*').eq('club_id', cid).eq('user_id', S.me.id).maybeSingle(),
   ]);
-  const [ar, an, anr, mis] = await Promise.all([
+  // bêta 1.12.1 · n° 325 (changement de club trop long) : les demandes indépendantes partent ensemble, en trois vagues au lieu d'une douzaine
+  // (les convocations reçues sont lues par js/v42.js : la lecture en double d'ici est retirée)
+  const clubIds = [...new Set(S.mems.filter((m) => m.status === 'active').map((m) => m.club_id))];
+  const [ar, an, anr, mis, pc, hc, hf, up, ov, ccd, cst, pn] = await Promise.all([
     sb.rpc('my_areas', { c: cid }),
     sb.from('announcements').select('*').eq('club_id', cid).is('deleted_at', null).order('created_at', { ascending: false }).limit(60),
     sb.from('announcement_reads').select('announcement_id').eq('user_id', S.me.id),
     inList(sb.from('event_missions').select('*').order('position'), 'event_id', eids),
+    sb.rpc('player_contacts', { p_club: cid }),
+    sb.from('hours_checks').select('*').eq('club_id', cid).order('month', { ascending: false }).limit(12),
+    sb.from('hours_confirms').select('*'),
+    sb.from('user_prefs').select('*').eq('user_id', S.me.id),
+    clubIds.length > 1 ? sb.rpc('my_clubs_overview') : Promise.resolve({ data: [] }),
+    sb.rpc('contact_card', { p_club: cid }), // n° 122 : contact du club selon la fonction attribuée
+    sb.rpc('my_contact_state', { p_club: cid }), // et mon choix de coordonnées pour mes fonctions du moment
+    inList(sb.from('player_numbers').select('*'), 'player_id', pids), // bêta 1.10.0 : numéros de maillot
   ]);
-  S.areas = ar.data || []; S.annonces = an.data || [];
+  S.areas = ar.data || []; S.annonces = an.data || []; S.missions = mis.data || [];
   // 4.4.0 (n° 114) : coordonnées des fiches (sauf pour le Directeur technique si le président les masque) ;
   // licences du Secrétariat et du contact licences, sans les montants (« cotisation à jour » si le président l'active)
   const lic0 = (S.areas.includes('secretariat') || S.areas.includes('licences')) && !S.areas.includes('tresorerie');
-  const [pc, lc] = await Promise.all([sb.rpc('player_contacts', { p_club: cid }), lic0 ? sb.rpc('club_licences', { p_club: cid }) : Promise.resolve({ data: [] })]);
+  const evts = S.areas.includes('evenements'), none = Promise.resolve({ data: [] }), nul = Promise.resolve({ data: null });
+  const mids = S.missions.map((m) => m.id), yids = S.missions.filter((m) => m.youth).map((m) => m.id);
+  const [lc, pt2, sg, ys, oo, vs, va] = await Promise.all([
+    lic0 ? sb.rpc('club_licences', { p_club: cid }) : none,
+    isPresident() || S.areas.includes('technique') ? sb.rpc('partner_teams', { p_club: cid }) : none, // 3.5.0 : ententes reçues (n° 78)
+    mids.length ? sb.from('mission_signups').select('*').in('mission_id', mids) : none,
+    yids.length ? sb.from('mission_youth_signups').select('*').in('mission_id', yids) : none, // n° 142 : jeunes dès U13
+    evts ? sb.rpc('volunteer_optouts', { p_club: cid }) : none, // n° 66 : rubrique Événements seulement
+    evts ? sb.rpc('volunteer_stats', { p_club: cid }) : nul,
+    evts ? sb.rpc('volunteer_ask_state', { p_club: cid }) : nul,
+  ]);
   const pcm = new Map((Array.isArray(pc.data) ? pc.data : []).map((x) => [x.id, x]));
   S.players.forEach((p) => { const x = pcm.get(p.id); Object.assign(p, { parent_email: x?.parent_email || null, parent_phone: x?.parent_phone || null, emergency_name: x?.emergency_name || null, emergency_phone: x?.emergency_phone || null }); });
   S.licRows = Array.isArray(lc.data) ? lc.data : [];
   // 3.5.0 : vérification des heures (n° 75), ordre des blocs des espaces (n° 76), ententes reçues (n° 78)
-  const [hc, hf, up, pt2] = await Promise.all([
-    sb.from('hours_checks').select('*').eq('club_id', cid).order('month', { ascending: false }).limit(12),
-    sb.from('hours_confirms').select('*'),
-    sb.from('user_prefs').select('*').eq('user_id', S.me.id),
-    isPresident() || (ar.data || []).includes('technique') ? sb.rpc('partner_teams', { p_club: cid }) : Promise.resolve({ data: [] }),
-  ]);
   S.hchecks = hc.data || []; S.hconf = hf.data || []; S.partnerTeams = Array.isArray(pt2.data) ? pt2.data : [];
-  S.prefs = {}; (up.data || []).forEach((x) => (S.prefs[x.key] = x.value)); S.annRead = new Set((anr.data || []).map((x) => x.announcement_id)); S.missions = mis.data || [];
-  S.signups = S.missions.length ? ((await sb.from('mission_signups').select('*').in('mission_id', S.missions.map((m) => m.id))).data || []) : [];
-  S.ysignups = S.missions.some((m) => m.youth) ? ((await sb.from('mission_youth_signups').select('*').in('mission_id', S.missions.filter((m) => m.youth).map((m) => m.id))).data || []) : []; // n° 142 : jeunes dès U13
-  // n° 66 : personnes qui ne souhaitent pas être sollicitées pour le bénévolat (rubrique Événements seulement)
-  S.optouts = S.areas.includes('evenements') ? (await sb.rpc('volunteer_optouts', { p_club: cid })).data : [];
-  if (!Array.isArray(S.optouts)) S.optouts = [];
-  S.vstats = S.areas.includes('evenements') ? (await sb.rpc('volunteer_stats', { p_club: cid })).data || null : null;
-  S.vask = S.areas.includes('evenements') ? (await sb.rpc('volunteer_ask_state', { p_club: cid })).data || null : null;
-  if (S.vask && typeof S.vask !== 'object') S.vask = null; // n° 142 : qui n'a pas répondu à l'encart bénévole
-  // n° 109 : convocations reçues d'autres clubs dans mypocketclub (rubrique Événements)
-  const crv = await sb.rpc('convocations_received', { p_club: cid });   // n° 200 : la base répond aussi au contact d'équipe (pour son équipe), et rien aux autres S.creceived = Array.isArray(crv.data) ? crv.data : [];
-  const clubIds = [...new Set(S.mems.filter((m) => m.status === 'active').map((m) => m.club_id))];
-  S.overview = clubIds.length > 1 ? ((await sb.rpc('my_clubs_overview')).data || []) : [];
+  S.prefs = {}; (up.data || []).forEach((x) => (S.prefs[x.key] = x.value)); S.annRead = new Set((anr.data || []).map((x) => x.announcement_id));
+  S.signups = sg.data || []; S.ysignups = ys.data || [];
+  S.optouts = Array.isArray(oo.data) ? oo.data : [];
+  S.vstats = vs.data || null;
+  S.vask = va.data && typeof va.data === 'object' ? va.data : null; // n° 142 : qui n'a pas répondu à l'encart bénévole
+  S.overview = ov.data || [];
   S.payments = pay.data || []; S.follows = (fol.data || []).map((x) => x.team_id); S.cteams = ct.data || []; S.myGroups = mg.data || [];
   S.contacts = cl.data || []; S.myContact = mc.data || null;
-  // n° 122 : contact du club selon la fonction attribuée, et mon choix de coordonnées pour mes fonctions du moment
-  const [ccd, cst] = await Promise.all([sb.rpc('contact_card', { p_club: cid }), sb.rpc('my_contact_state', { p_club: cid })]);
   S.ccard = ccd.data && typeof ccd.data === 'object' ? ccd.data : null; S.cstate = cst.data && typeof cst.data === 'object' && Array.isArray(cst.data.roles) ? cst.data : null;
   S.previews = {}; (gp.data || []).forEach((x) => (S.previews[x.group_id] = x));
-  await loadNames((gp.data || []).map((x) => x.user_id));
-  // n° 36 : messages non lus par groupe (depuis la dernière ouverture)
-  S.unread = {};
-  if (S.myGroups.length) {
-    const since = S.myGroups.map((g) => g.last_read_at).sort()[0];
-    const un = await sb.from('messages').select('id,group_id,created_at,user_id').in('group_id', S.myGroups.map((g) => g.group_id)).gt('created_at', since).neq('user_id', S.me.id).limit(500);
-    (un.data || []).forEach((m) => { const g = S.myGroups.find((x) => x.group_id === m.group_id); if (g && m.created_at > g.last_read_at) S.unread[m.group_id] = (S.unread[m.group_id] || 0) + 1; });
-  }
   S.pparents = pp.data || []; S.padmin = pa.data || []; S.att = at.data || []; S.pteams = pt.data || [];
+  S.pnums = pn.error ? [] : pn.data || [];
+  if (hooks.playerCacheReset) hooks.playerCacheReset();
+  if (hooks.vitInReset) hooks.vitInReset(); // bêta 1.12.0 : la vitrine (classements, calendrier) est relue à chaque actualisation
   // 4.4.0 : une ligne de licence sans montant (nofee) pour chaque fiche dont la cotisation n'est pas lisible
   const seen = new Set(S.padmin.map((a) => a.player_id));
   S.licRows.forEach((r) => { if (!seen.has(r.player_id)) S.padmin.push({ player_id: r.player_id, licence_state: r.licence_state, licence_number: r.licence_number, health_doc: r.health_doc, fee_ok: r.fee_ok, nofee: true }); });
   S.resp = rs.data || []; S.lastMsgs = lm.data || []; S.discounts = dc.data || [];
-  const uids = S.members.map((m) => m.user_id).concat(S.pparents.map((x) => x.user_id), S.lastMsgs.map((m) => m.user_id), S.resp.map((r) => r.user_id), S.signups.map((x) => x.user_id), S.annonces.map((a) => a.created_by));
-  await loadNames(uids);
-  const ph = await sb.rpc('phones_for', { p_ids: [...new Set(uids)] });
+  const uids = S.members.map((m) => m.user_id).concat(S.pparents.map((x) => x.user_id), S.lastMsgs.map((m) => m.user_id), S.resp.map((r) => r.user_id), S.signups.map((x) => x.user_id), S.annonces.map((a) => a.created_by), (gp.data || []).map((x) => x.user_id));
+  // n° 36 : messages non lus par groupe (depuis la dernière ouverture) ; noms, téléphones : ensemble
+  const since0 = S.myGroups.map((g) => g.last_read_at).sort()[0];
+  const [un, ph] = await Promise.all([
+    S.myGroups.length ? sb.from('messages').select('id,group_id,created_at,user_id').in('group_id', S.myGroups.map((g) => g.group_id)).gt('created_at', since0).neq('user_id', S.me.id).limit(500) : none,
+    sb.rpc('phones_for', { p_ids: [...new Set(uids)] }),
+    loadNames(uids),
+  ]);
+  S.unread = {};
+  (un.data || []).forEach((m) => { const g = S.myGroups.find((x) => x.group_id === m.group_id); if (g && m.created_at > g.last_read_at) S.unread[m.group_id] = (S.unread[m.group_id] || 0) + 1; });
   S.phones = {}; (ph.data || []).forEach((x) => (S.phones[x.id] = x.phone));
   S.updated = hm();
 }

@@ -40,7 +40,7 @@ const SETS = {
   secretariat: [['ap_secretariat', 'Aperçu'], ['licences', 'Licences'], ['fiches', 'Fiches'], ['impexp', 'Import / export']],
   licences: [['ap_licences', 'Aperçu'], ['lic', 'Licences'], ['liccontact', 'Contact']],
   rencontres: [['ap_rencontres', 'Aperçu'], ['renc', 'Rencontres'], ['convoc', 'Convocations'], ['benev', 'Bénévoles'], ['rcontact', 'Contact']],
-  technique: [['ap_technique', 'Aperçu'], ['equipes', 'Équipes'], ['exos', 'Exercices'], ['ententes', 'Ententes']],
+  technique: [['ap_technique', 'Aperçu'], ['equipes', 'Équipes'], ['effectif', 'Effectif'], ['exos', 'Exercices'], ['ententes', 'Ententes']], // bêta 1.15.1 · n° 337 : onglet Effectif
   communication: [['ap_communication', 'Aperçu'], ['annonces', 'Annonces'], ['lecteurs', 'Lecteurs']],
   evenements: [['ap_evenements', 'Aperçu'], ['events', 'Événements']],
   vitrine: [['vitrinep', 'Vitrine']], // bêta 1.9.0 · n° 311 : une seule page, sans Aperçu (Gaël, 28 novembre)
@@ -61,15 +61,20 @@ function setsFor(f, mine) {
 }
 
 // ---------- en-tête : onglets ; corps : bandeau sur le premier onglet de chaque présentation ----------
+const GEST = 'Gestionnaire de l\'appli';
+const GEST_TABS = [['ap_technique', 'Aperçu', 'technique'], ['equipes', 'Équipes', 'technique'], ['effectif', 'Effectif', 'technique'], ['exos', 'Exercices', 'technique'], ['ententes', 'Ententes', 'technique'],
+  ['events', 'Événements', 'evenements'], ['annonces', 'Annonces', 'communication'], ['vitrinep', 'Vitrine', 'vitrine'], ['membres', 'Membres', '']];
 function fnSpace(f, mine) {
-  if (f === 'Vice-président') return null; // comme le président : toutes les rubriques, présentation d'avant
-  const sets = setsFor(f, mine);
+  if (f === 'Vice-président') return null; // bêta 1.16.0 : les onglets du président (js/v310.js, js/vie.js)
+  const sets = f === GEST ? ['technique', 'evenements', 'communication', 'vitrine'] : setsFor(f, mine);
   if (!sets.length) return null; // Membre du bureau, Sponsoring : rubrique Commun, comme avant
   // rubriques ouvertes en plus par le président : un seul onglet « Rubriques » (pas une rangée d'onglets de plus par rubrique)
   const have = sets.flatMap((k) => SET_AREAS[k]);
   S.v44x = mine && !isPresident() ? (S.areas || []).filter((a) => !have.includes(a) && a !== 'licences') : [];
   const last = S.v44x.length ? { id: 'rubs', l: 'Accès en plus', set: '' } : { id: 'commun', l: 'Commun', set: '' };
-  const tabs = sets.flatMap((k) => SETS[k].map(([id, l]) => ({ id, l, set: k }))).concat(isBoard() ? [last] : []);
+  let tabs = sets.flatMap((k) => SETS[k].map(([id, l]) => ({ id, l, set: k }))).concat(isBoard() ? [last] : []);
+  // bêta 1.16.0 (Gaël, 2 décembre, 21 h 52) : le gestionnaire de l'appli a un seul Aperçu (celui de la Technique), puis un onglet par sujet
+  if (f === GEST) tabs = GEST_TABS.map(([id, l, set]) => ({ id, l, set })).concat(isBoard() ? [last] : []);
   const key = (mine ? 'f:' : 'v:') + f;
   S.ftabs = S.ftabs || {};
   const cur = tabs.find((t) => t.id === S.ftabs[key]) || tabs[0];
@@ -215,14 +220,16 @@ const BODY = {
   // Secrétaire
   licences: () => [blk('effectifs', 'Effectifs par équipe', effectifsBlock()), blk('liste', 'Licences', licencesBlock())], // n° 191 : les effectifs, venus de « Gestion du club »
   fiches: () => { const vp = toValidate(); return [blk('demandes', 'Demandes à valider', vp.length ? `<div class="sec"><h2>Demandes à valider</h2><span class="pill wait">${vp.length}</span></div><div class="card lift">${pendRows(vp)}</div>` : ''), blk('noms', 'Noms à vérifier', namesToCheck()), blk('membres', 'Membres', membersBlock())]; },
-  impexp: () => [blk('ajout', 'Ajouter des joueurs', addPlayersBlock(liveIds())), blk('export', 'Exporter', `<div class="sec"><h2>Exporter</h2></div><div class="card">${canExportMembers() ? `${exportBtn('xlsxmem', 'Exporter les membres et leurs coordonnées (Excel)', '')}<p class="note">Équipe, licence, parents, e-mails, téléphones, contact d’urgence. L’export est inscrit au journal du club, à ton nom.</p>` : '<p class="note" style="margin:0">L’export des coordonnées est réservé au président, au secrétaire et au secrétaire adjoint.</p>'}</div>`)],
+  impexp: () => [blk('club', 'Importer le club', hooks.clubImportBtn ? hooks.clubImportBtn() : ''), blk('ajout', 'Ajouter des joueurs', addPlayersBlock(liveIds())), /* bêta 1.13.0 · n° 334 */ blk('export', 'Exporter', `<div class="sec"><h2>Exporter</h2></div><div class="card">${canExportMembers() ? `${exportBtn('xlsxmem', 'Exporter les membres et leurs coordonnées (Excel)', '')}<p class="note">Équipe, licence, parents, e-mails, téléphones, contact d’urgence. L’export est inscrit au journal du club, à ton nom.</p>` : '<p class="note" style="margin:0">L’export des coordonnées est réservé au président, au secrétaire et au secrétaire adjoint.</p>'}</div>`)],
   // Correspondant licences
   lic: () => licencesBlock(),
   liccontact: () => contactCard('de licence'),
   // Correspondant rencontres
   renc: () => {
+    // bêta 1.12.1 : la page de chaque équipe (Planifier, Effectif en lecture), pour voir les rendez-vous existants avant d'en créer
+    const tp = `<div class="sec"><h2>Pages des équipes</h2></div><div class="chips">${live().map((t) => `<button class="chip" data-act="tsopen" data-id="${t.id}">${esc(t.name)}</button>`).join('')}</div>`;
     const l = upcoming(S.events.filter((e) => !e.cancelled && ['Match', 'Plateau', 'Tournoi'].includes(e.type) && new Date(e.starts_at) < Date.now() + 60 * DAY));
-    return `<button class="btn main" data-act="evnew" data-type="Match">${icon('calplus', 20)}Nouveau match</button><div class="sec"><h2>Rencontres des 60 prochains jours</h2><span class="det">${l.length || ''}</span></div>`
+    return `<button class="btn main" data-act="evnew" data-type="Match">${icon('calplus', 20)}Nouveau match</button>${tp}<div class="sec"><h2>Rencontres des 60 prochains jours</h2><span class="det">${l.length || ''}</span></div>`
       + (l.length ? `<div class="card"><div class="list">${l.map((e) => evRow(e)).join('')}</div></div><p class="note">Ouvre une rencontre pour ajouter le gymnase ou préparer la convocation.</p>` : '<p class="empty">Aucun match, plateau ni tournoi dans les 60 prochains jours.</p>');
   },
   convoc: () => {
@@ -239,8 +246,10 @@ const BODY = {
     const rows = live().map((t) => { const cs = [...new Set(S.members.filter((m) => m.role === 'coach' && m.status === 'active' && m.team_id === t.id).map((m) => m.user_id))]; return `<button class="row" data-act="tsopen" data-id="${t.id}"><span class="g">${esc(t.name)}${t.state === 'Fantôme' ? ' · fantôme' : ''}${entTag(t.id)}<small>${cs.length ? esc(cs.map(name).join(', ')) : 'Sans coach'}</small></span><span class="pill ${cs.length ? 'blue' : 'wait'}" style="flex:none">${cs.length ? 'Coachs' : 'Nommer'}</span></button>`; }).join('');
     return [blk('demandes', 'Demandes de coachs', req.length ? `<div class="sec"><h2>Demandes de coachs</h2><span class="pill wait">${req.length}</span></div><div class="card lift">${pendRows(req)}</div>` : ''),
       blk('coachs', 'Coachs par équipe', `<div class="sec"><h2>Coachs par équipe</h2></div><div class="card"><div class="list">${rows || '<p class="empty">Aucune équipe.</p>'}</div></div><p class="note">Touche une équipe pour nommer son coach ou un coach assistant.</p><button class="btn" data-act="choursb">${icon('check', 20)}Heures des coachs</button>`),
-      blk('outils', 'Créer, importer, doublons', teamToolsBlock()), blk('equipes', 'Équipes', teamsBlock()), blk('ajout', 'Ajouter des joueurs', addPlayersBlock(liveIds()))];
+      blk('outils', 'Créer, importer, doublons', teamToolsBlock()), blk('equipes', 'Équipes', teamsBlock())]; // bêta 1.15.1 · n° 337 : l'effectif du club et « Ajouter des joueurs » passent dans l'onglet Effectif
   },
+  effectif: () => [blk('joueurs', 'Effectif du club', hooks.clubPlayers()), blk('ajout', 'Ajouter des joueurs', addPlayersBlock(liveIds()))], // bêta 1.15.1 · n° 337
+  membres: () => membersBlock(), // bêta 1.16.0 : onglet Membres du gestionnaire de l'appli (la liste des membres, bêta 1.11.1)
   // n° 141 : la banque d'exercices du club, directement dans l'onglet (les plus récents, recherche dans la banque complète)
   exos: () => {
     const cc = S.coachCounts || {}, ex = exosForCounts(), clubEx = ex ? ex.filter((e) => e.club_id === S.clubId && e.sharing !== 'me' && !e.deleted_at) : null;
@@ -453,3 +462,21 @@ Object.assign(ACTIONS, {
   },
 });
 void team;
+
+// bêta 1.12.1 · n° 330 : l'effectif du club (tous les joueurs), le même écran partout : la liste des licences pour qui les voit
+// (président, secrétariat, licences, trésorerie), sinon les effectifs par équipe (DT, gestionnaire, vice-président)
+// bêta 1.17.0 (audit claude/21c, 2.5) : qui ne lit pas les licences (directeur technique, gestionnaire de l'appli) voit les joueurs
+// de chaque équipe, sans licence ni cotisation (avant : « 0 licencié · 0 préinscrit » partout, faux)
+function rosterBlock() {
+  if (!isBoard()) return '';
+  const q = (S.rosterQ || '').trim().toLowerCase();
+  const ofTeam = (tid) => S.players.filter((p) => !p.deleted_at && !p.from_partner && (p.team_id === tid || (S.pteams || []).some((x) => x.player_id === p.id && x.team_id === tid)))
+    .filter((p) => !q || `${p.first_name} ${p.last_name}`.toLowerCase().includes(q)).sort((a, b) => (a.last_name || '').localeCompare(b.last_name || '', 'fr') || a.first_name.localeCompare(b.first_name, 'fr'));
+  const ts = live().sort((a, b) => String(a.category).localeCompare(String(b.category), 'fr', { numeric: true }) || a.name.localeCompare(b.name, 'fr'));
+  const total = new Set(S.players.filter((p) => !p.deleted_at && !p.from_partner).map((p) => p.id)).size;
+  const blocks = ts.map((t) => { const l = ofTeam(t.id); if (q && !l.length) return '';
+    return `<details class="card" ${q ? 'open' : ''}><summary>${esc(t.name)}${t.state === 'Fantôme' ? ' · fantôme' : ''} <span class="det">${plural(l.length, 'joueur')}</span></summary><div class="list">${l.length ? l.map((p) => `<button class="row" data-act="player" data-id="${p.id}"><span class="g">${esc(`${p.first_name} ${p.last_name || ''}`.trim())}${p.birth_date ? `<small>Année de naissance ${esc(p.birth_date.slice(0, 4))}</small>` : ''}</span><span class="chev"></span></button>`).join('') : '<p class="empty">Aucun joueur pour l’instant.</p>'}</div></details>`; }).join('');
+  return `<div class="sec"><h2>Effectif du club</h2><span class="det">${plural(total, 'joueur')} · ${plural(ts.length, 'équipe')}</span></div><div class="field"><input id="rq" type="search" placeholder="Rechercher un joueur (prénom ou nom)" value="${esc(S.rosterQ || '')}" data-rq="1" aria-label="Rechercher un joueur"></div>${blocks || '<p class="empty">Aucun joueur ne correspond.</p>'}<p class="note">Licences et cotisations : secrétariat et trésorerie.</p>`;
+}
+document.addEventListener('input', (e) => { if (!e.target?.matches?.('[data-rq]')) return; S.rosterQ = e.target.value; const pos = e.target.selectionStart; render(true); const i = document.getElementById('rq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch { /* */ } } });
+hooks.clubPlayers = () => licencesBlock() || rosterBlock();

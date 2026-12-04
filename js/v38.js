@@ -6,13 +6,13 @@
 // Rappel : chaque droit est vérifié par la base (supabase/alpha_3_8_0.sql) ; l'écran n'est qu'un confort.
 import { BRAND } from '../config.js';
 import {
-  S, sb, esc, run, toast, render, refresh, armed, isArmed, ACTIONS, INPUTS, CHANGES, catsFor, club, GENRES, SEASON, hasArea, isPresident, team, norm, loadJs, plural,
+  S, sb, esc, run, toast, render, refresh, armed, isArmed, ACTIONS, INPUTS, CHANGES, catsFor, club, GENRES, SEASON, hasArea, isPresident, team, norm, loadJs, plural, hooks,
 } from './core.js';
 import { icon, field } from './ui.js';
-import { teamForm, autoName, loadXlsx } from './equipe.js';
-import { decodeText, bestSheet } from './importer.js';
+import { teamForm, autoName, loadXlsx, sheetBar } from './equipe.js';
+import { decodeText, sheetsOf, pickSheet } from './importer.js';
 
-import { parseTeams, teamDoubts } from './equipes_import.js';
+import { parseTeams, teamDoubts, catFix, autoName as autoNameI } from './equipes_import.js';
 export { parseTeams, teamDoubts };
 
 // ---------- n° 103 · doublons ----------
@@ -43,12 +43,15 @@ function dupBlock() {
 export function teamToolsBlock(inFold = false) {
   if (!(isPresident() || hasArea('technique'))) return '';
   // n° 116 : dans le dépliant « Équipes » du président, sans titre à part
-  return `${inFold ? '' : '<div class="sec"><h2>Créer des équipes</h2></div>'}${dupBlock()}<details class="card" data-tcreate="1" ${S.tcreate ? 'open' : ''}><summary>${icon('plus', 18)} Créer une équipe</summary>${teamForm({}, 'teamnew')}<p class="note">Une nouvelle équipe reste en mode fantôme (invisible des familles) jusqu'à ce que son coach, le bureau ou le président la rende visible.</p></details><button class="btn" data-act="timport">${icon('down', 20)}Importer des équipes (Excel, liste ou photo)</button>`;
+  return `${inFold ? '' : '<div class="sec"><h2>Créer des équipes</h2></div>'}${dupBlock()}<details class="card" data-tcreate="1" ${S.tcreate ? 'open' : ''}><summary>${icon('plus', 18)} Créer une équipe</summary>${teamForm({}, 'teamnew')}<p class="note">Une nouvelle équipe reste en mode fantôme (invisible des familles) jusqu'à ce que son coach, le bureau ou le président la rende visible.</p></details><button class="btn" data-act="timport">${icon('down', 20)}Importer des équipes (Excel, liste ou photo)</button>${hooks.clubImportBtn ? hooks.clubImportBtn() : ''}`; // bêta 1.13.0 · n° 334
 }
 
 // ---------- n° 102 · page « Importer des équipes » ----------
 const BLANK = () => ({ text: '', rows: null, photo: false });
 export function teamImportPage() {
+  const I0 = S.timp; return (I0 && I0.rows ? sheetBar(I0, 'timpsheet') : '') + teamImportPage0();
+}
+function teamImportPage0() {
   if (!(isPresident() || hasArea('technique'))) return '<p class="empty">Réservé au président et au bureau (accès Technique).</p>';
   const I = S.timp || (S.timp = BLANK());
   if (!I.rows) {
@@ -63,8 +66,9 @@ export function teamImportPage() {
   const n = I.rows.filter((r) => !r.exists && !r.skip).length;
   let h = `<div class="card lift"><div class="kick">Vérification · ${plural(I.rows.length, 'équipe')}</div><p class="note">Les cases en orange sont à vérifier ou à compléter. Les équipes créées restent en mode fantôme (invisibles des familles).</p>`;
   I.rows.forEach((r, i) => {
-    const dz = teamDoubts(r), cls = (k) => (dz.has(k) ? 'doubt' : '');
+    const dz = teamDoubts(r, club()?.sport), cls = (k) => (dz.has(k) ? 'doubt' : ''), fx = catFix(r.category, club()?.sport); // n° 336
     h += `<div class="card flat" style="${r.exists || r.skip ? 'opacity:.6' : ''}"><div class="grid2">${field(`ti${i}c`, 'Catégorie', `<select id="ti${i}c" data-timp="${i}" data-k="category" class="${cls('category')}">${opt(catsFor(club()?.sport), r.category)}</select>`)}${field(`ti${i}g`, 'Genre', `<select id="ti${i}g" data-timp="${i}" data-k="gender" class="${cls('gender')}">${opt(GENRES, r.gender)}</select>`)}</div>
+    ${fx && !r.exists && !r.skip ? `<p class="note warn" style="margin:0">« ${esc(r.category)} » n’est pas une catégorie du ${/volley/i.test(club()?.sport || '') ? 'volley' : 'basket'}. <button type="button" class="btn link" data-act="timpfix" data-i="${i}">Mettre ${esc(fx)}</button></p>` : ''}
     ${field(`ti${i}n`, "Nom de l'équipe", `<input id="ti${i}n" data-timp="${i}" data-k="name" value="${esc(r.name)}" maxlength="60">`)}
     ${field(`ti${i}s`, 'Créneaux et gymnase', `<input id="ti${i}s" data-timp="${i}" data-k="slots" value="${esc(r.slots)}" class="${cls('slots')}" placeholder="Ex. Mercredi 14 h – 15 h 30, gymnase Jean-Moulin">`)}
     ${r.exists ? `<span class="pill ko">Déjà dans le club : « ${esc(r.exists)} » · ne sera pas créée</span>` : r.skip ? '<span class="pill">Ne sera pas créée</span>' : ''}
@@ -90,12 +94,16 @@ async function timpRead(input) {
 
 Object.assign(ACTIONS, {
   timport: () => { S.timp = BLANK(); S.view = { type: 'timport' }; render(); },
-  timpcheck: async () => { await timpRead(S.timp.text); },
+  timpcheck: async () => { S.timp.sheets = null; await timpRead(S.timp.text); },
+  timpsheet: async (el, d) => { const I = S.timp; if (!I?.sheets?.[+d.i]) return; I.sheet = +d.i; await timpRead(I.sheets[+d.i].rows); }, // bêta 1.13.0 · n° 335
+  // n° 336 : catégorie de l'autre sport corrigée en un toucher (le nom suit s'il était le nom proposé)
+  timpfix: (el, d) => { const r = S.timp?.rows?.[+d.i]; if (!r) return; const c = catFix(r.category, club()?.sport); if (!c) return; if ((r.name || '').trim() === autoNameI(r.category, r.gender)) r.name = autoNameI(c, r.gender); r.category = c; markExisting(); render(true); },
   timpdel: (el, d) => { S.timp.rows.splice(+d.i, 1); if (!S.timp.rows.length) S.timp.rows = null; render(true); },
   timpback: () => { S.timp.rows = null; render(); },
   timpok: async () => {
     const I = S.timp, l = I.rows.filter((r) => !r.exists && !r.skip);
     if (l.some((r) => !(r.name || '').trim())) return toast('Chaque équipe doit avoir un nom (ou une catégorie).');
+    if (l.some((r) => catFix(r.category, club()?.sport))) return toast('Une catégorie est celle d’un autre sport : touche « Mettre … » sur la ligne en orange.'); // n° 336
     const rows = l.map((r) => ({ club_id: S.clubId, name: r.name.trim(), category: r.category || r.name.trim(), gender: r.gender || '', slots: r.slots || '', season: SEASON }));
     if (await run(sb.from('teams').insert(rows), plural(rows.length, 'équipe créée', 'équipes créées') + ' en mode fantôme : rends-les visibles quand elles sont prêtes.')) {
       S.timp = null; S.view = (S.stack || []).pop() || { type: 'espace' }; delete S.view._y; S.noStack = true; await refresh();
@@ -138,7 +146,12 @@ CHANGES.push(async (t) => {
     try {
       const buf = await file.arrayBuffer();
       if (/\.(csv|txt)$/i.test(file.name) || /^text\//.test(file.type)) table = decodeText(buf);
-      else { let X; try { X = await loadXlsx(); } catch { toast("Lecture d'Excel impossible pour l'instant (connexion ?). Réessaie, ou enregistre le fichier en .csv."); return true; } table = bestSheet(X, X.read(buf, { type: 'array', cellDates: true })); }
+      else {
+        let X; try { X = await loadXlsx(); } catch { toast("Lecture d'Excel impossible pour l'instant (connexion ?). Réessaie, ou enregistre le fichier en .csv."); return true; }
+        // bêta 1.13.0 · n° 335 : l'onglet des équipes (jour, heure, gymnase) est proposé d'abord, les autres au choix
+        const sh = sheetsOf(X, X.read(buf, { type: 'array', cellDates: true })), k = pickSheet(sh, 'teams');
+        S.timp.sheets = sh.length > 1 ? sh : null; S.timp.sheet = k; table = sh[k]?.rows || [];
+      }
     } catch { toast('Fichier illisible : choisis un fichier Excel (.xlsx, .xls), OpenDocument (.ods) ou CSV.'); return true; }
     await timpRead(table); return true;
   }

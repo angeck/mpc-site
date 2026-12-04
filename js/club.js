@@ -12,6 +12,7 @@ import { brandPreview, logoFields, updatePreview } from './auth.js';
 import { teamForm, loadXlsx } from './equipe.js';
 import { decodeText, bestSheet } from './importer.js';
 import { statusPills, feeState, licLabel } from './joueur.js';
+import { plSearch, plMatch, plNone } from './b1140.js'; // bêta 1.14.0 · n° 332 : recherche dans les listes de joueurs
 
 // ---------- validations ----------
 function teamPick(m) {
@@ -21,6 +22,8 @@ function teamPick(m) {
     h += field('vt' + m.id, 'Équipe à attribuer en validant', `<select id="vt${m.id}" data-vt="${m.id}"><option value="">Aucune pour l'instant</option>${S.teams.map((t) => `<option value="${t.id}" ${v === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}${isBoard() ? `<option value="new" ${v === 'new' ? 'selected' : ''}>+ Créer une nouvelle équipe</option>` : ''}</select>`);
     if (v === 'new') h += field('vn' + m.id, 'Nom de la nouvelle équipe', `<input id="vn${m.id}" data-vn="${m.id}" value="${esc((S.vn || {})[m.id] || '')}" placeholder="Ex. Reines">`);
   }
+  const kid = hooks.pendKid ? hooks.pendKid(m) : null; // bêta 1.14.0 · n° 333 : l'enfant est choisi dans la demande, la fiche est connue
+  if (kid) return h + kid;
   if (['parent', 'joueur'].includes(m.role)) {
     S.vpl = S.vpl || {};
     const want = norm(m.role === 'parent' ? (m.child_first || '') + (m.child_last || '') : name(m.user_id)), opts = S.players.filter((x) => !m.team_id || x.team_id === m.team_id);
@@ -52,6 +55,7 @@ function tagHtml(x, manage) {
   if (manage && x.kind === 'membre' && x.role !== 'president' && m && canValidate(m)) return `<button class="pill ${isArmed('m' + x.ref) ? 'armed' : 'blue'}" data-act="mdel" data-id="${x.ref}" aria-label="Retirer le profil ${esc(lab)}">${esc(lab)} ${isArmed('m' + x.ref) ? '· confirmer le retrait' : '×'}</button>`;
   return `<span class="pill">${esc(lab)}</span>`;
 }
+hooks.membersBlock = () => membersBlock(); // bêta 1.11.0
 export function membersBlock() {
   if (!S.roster.length) return '';   // n° 40 : un supporteur ne voit aucun membre
   const board = isBoard(), coach = coachTeams().length > 0, mgmt = board || coach;
@@ -84,7 +88,7 @@ export function licencesBlock() {
   const lic = all.filter((p) => adminOf(p.id)?.licence_state === 'Licencié').length, paid = nf ? all.filter((p) => adminOf(p.id)?.fee_ok).length : all.filter((p) => feeState(adminOf(p.id)) === 'Payée').length;
   const rest = (p) => { const a = adminOf(p.id); if (nf) return a?.fee_ok === false ? 1 : 0; return a?.fee_amount == null ? null : Math.max(0, a.fee_amount - (+a.fee_paid || 0)); };
   const keep = (p) => { const a = adminOf(p.id); return f === 'Tous' || (f === 'Licence à finir' && a?.licence_state !== 'Licencié') || (['Reste à payer', 'Cotisation pas à jour'].includes(f) && rest(p) > 0) || (f === 'Certificat manquant' && !a?.health_doc) || (f === 'Date de naissance manquante' && !p.birth_date); };
-  const list = all.filter(keep).sort((x, y) => teamName(x.team_id).localeCompare(teamName(y.team_id)) || pname(x).localeCompare(pname(y), 'fr'));
+  const list = all.filter(keep).filter((p) => plMatch('lic', pname(p))).sort((x, y) => teamName(x.team_id).localeCompare(teamName(y.team_id)) || pname(x).localeCompare(pname(y), 'fr'));
   const eur = (x) => (x == null ? '—' : (+x).toFixed(2).replace('.00', '').replace('.', ',') + ' €');
   const tot = (k) => all.reduce((s0, p) => s0 + (+(adminOf(p.id) || {})[k] || 0), 0);
   const feeTile = !nf ? `<div class="card"><span class="big">${paid}/${all.length}</span><span class="det">cotisations payées · ${eur(tot('fee_paid'))} sur ${eur(tot('fee_amount'))}</span></div>` : seeOk ? `<div class="card"><span class="big">${paid}/${all.length}</span><span class="det">cotisations à jour</span></div>` : `<div class="card"><span class="big">${all.filter((p) => adminOf(p.id)?.health_doc).length}/${all.length}</span><span class="det">certificats fournis</span></div>`;
@@ -92,7 +96,7 @@ export function licencesBlock() {
   if (noBirth) h += `<button class="card warn" data-act="lf" data-v="Date de naissance manquante" style="border:0;text-align:left;font:inherit;color:inherit"><b>${plural(noBirth, 'joueur sans date de naissance', 'joueurs sans date de naissance')}</b><span class="note" style="color:var(--pc-texte-ecran)">À compléter : sans elle, le joueur est traité comme mineur. Touche pour voir la liste.</span></button>`;
   const F = ['Tous', 'Licence à finir', ...(!nf ? ['Reste à payer'] : seeOk ? ['Cotisation pas à jour'] : []), 'Certificat manquant', ...(noBirth ? ['Date de naissance manquante'] : [])];
   const sub = (p, a) => (nf ? '' : ` · Dû ${eur(a.fee_amount)} · Réglé ${eur(a.fee_paid || 0)} · Reste ${eur(rest(p))}`);
-  h += `<div class="chips">${F.map((x) => `<button class="chip" data-act="lf" data-v="${x}" aria-pressed="${f === x}">${x}</button>`).join('')}</div>`;
+  h += `<div class="chips">${F.map((x) => `<button class="chip" data-act="lf" data-v="${x}" aria-pressed="${f === x}">${x}</button>`).join('')}</div>` + plSearch('lic', all.length);
   // bêta 1.1.0 · n° 244 : sur ordinateur, un tableau (joueur, équipe, licence, certificat, cotisation, dernier versement) ; la liste reste sur téléphone et tablette
   const lastPay = (pid) => { const x = (S.payments || []).filter((y) => y.player_id === pid).sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at))[0]; return x ? new Date(x.paid_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '—'; };
   const fp = (a) => { const st = feeState(a); return `<span class="pill ${st === 'Payée' ? 'ok' : st === 'À payer' ? 'ko' : 'wait'}">${esc(st)}</span>`; };
@@ -103,7 +107,7 @@ export function licencesBlock() {
     const more = nf ? (seeOk ? [a.fee_ok == null ? '—' : a.fee_ok ? '<span class="pill ok">À jour</span>' : '<span class="pill ko">En retard</span>'] : []) : [eur(a.fee_amount), eur(a.fee_paid || 0), rest(p) ? `<b>${eur(rest(p))}</b>` : '—', fp(a), lastPay(p.id)];
     return `<tr>${base.concat(more).map((c, i) => `<td class="${R.has(tcols[i]) ? 'r' : ''}">${c}</td>`).join('')}</tr>`; };
   if (list.length) h += `<div class="gtab card"><table class="ptable"><thead><tr>${tcols.map((c) => `<th scope="col" class="${R.has(c) ? 'r' : ''}">${c}</th>`).join('')}</tr></thead><tbody>${list.map(trow).join('')}</tbody></table></div>`;
-  return h + `<details class="card ${list.length ? 'notpc' : ''}" ${f !== 'Tous' ? 'open' : ''}><summary>${plural(list.length, 'joueur')}</summary><div class="list">${list.length ? list.map((p) => { const a = adminOf(p.id) || {}; return `<button class="row" data-act="player" data-id="${p.id}"><span class="g">${esc(pname(p))}<small>${esc(teamName(p.team_id) || 'Sans équipe')}${sub(p, a)}${p.birth_date ? '' : ' · date de naissance à compléter'}</small><span class="chips" style="gap:4px;margin-top:4px">${statusPills(p)}</span></span><span class="chev"></span></button>`; }).join('') : '<p class="empty">Aucun joueur dans ce filtre.</p>'}</div></details>`;
+  return h + `<details class="card ${list.length ? 'notpc' : ''}" ${f !== 'Tous' ? 'open' : ''}><summary>${plural(list.length, 'joueur')}</summary><div class="list">${list.length ? list.map((p) => { const a = adminOf(p.id) || {}; return `<button class="row" data-act="player" data-id="${p.id}"><span class="g">${esc(pname(p))}<small>${esc(teamName(p.team_id) || 'Sans équipe')}${sub(p, a)}${p.birth_date ? '' : ' · date de naissance à compléter'}</small><span class="chips" style="gap:4px;margin-top:4px">${statusPills(p)}</span></span><span class="chev"></span></button>`; }).join('') : ((S.plq_lic || '').trim() ? plNone('lic') : '<p class="empty">Aucun joueur dans ce filtre.</p>')}</div></details>`;
 }
 export function namesToCheck() {
   if (!hasArea('secretariat')) return '';
@@ -121,7 +125,7 @@ export function feesBlock() {
   <form id="feef" class="stack">${field('ffc', 'Pour', `<select id="ffc" name="target">${[...new Set(S.teams.map((t) => t.category || t.name).filter(Boolean).concat(catsFor(club()?.sport)))].map((c) => `<option value="cat:${esc(c)}">Catégorie ${esc(c)}</option>`).join('')}${S.teams.map((t) => `<option value="team:${t.id}">Équipe ${esc(t.name)} (tarif particulier)</option>`).join('')}</select>`)}<div class="grid2">${field('ffa', 'Montant (€)', '<input id="ffa" name="amount" type="number" step="0.01" min="0" required inputmode="decimal">')}${field('fff', 'dont part fédération (€)', '<input id="fff" name="fed" type="number" step="0.01" min="0" inputmode="decimal">')}</div><button class="btn main" type="submit">Ajouter ce tarif</button></form>
   <p class="note">Le montant dû de chaque joueur se calcule tout seul : tarif de son équipe principale (ou de sa catégorie), moins sa réduction. Une cotisation déjà payée ne change plus.</p>
   <div class="kick">Document et import</div>${field('fdoc', `${d ? 'Remplacer' : 'Joindre'} la fiche des tarifs (PDF ou image, 4 Mo maximum)`, '<input id="fdoc" type="file" accept="application/pdf,image/*" data-doc="tarifs">')}${d ? `<button class="btn small ghost ${isArmed('doc' + d.id) ? 'danger armed' : ''}" data-act="docdel" data-id="${d.id}">${isArmed('doc' + d.id) ? 'Confirmer le retrait' : 'Retirer le document'}</button>` : ''}
-  ${field('fimp', 'Importer une grille : colle un tableau (Catégorie ou « Équipe Nom » ; Prix ; Part fédération facultative)', `<textarea id="fimp" data-fimp="1" placeholder="U9;150;45&#10;U11;160;45&#10;Équipe Reines;200">${esc(S.fimpText || '')}</textarea>`)}${field('fimpf', 'ou un fichier Excel / CSV', '<input id="fimpf" type="file" accept=".csv,.xlsx,.xls,.ods,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.oasis.opendocument.spreadsheet" data-fimpfile="1">')}<button class="btn small ghost" data-act="fimpcheck">Vérifier</button>
+  ${field('fimp', 'Importer une grille : colle un tableau (Catégorie ou « Équipe Nom » ; Prix ; Part fédération facultative)', `<textarea id="fimp" data-fimp="1" placeholder="${/volley/i.test(club()?.sport || '') ? 'M11;150;45&#10;M13;160;45&#10;Équipe Loisirs;120' : 'U9;150;45&#10;U11;160;45&#10;Équipe Reines;200'}">${esc(S.fimpText || '')}</textarea>`)}${field('fimpf', 'ou un fichier Excel / CSV', '<input id="fimpf" type="file" accept=".csv,.xlsx,.xls,.ods,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.oasis.opendocument.spreadsheet" data-fimpfile="1">')}<button class="btn small ghost" data-act="fimpcheck">Vérifier</button>
   ${imp ? `<div class="card flat"><div class="kick">Changements</div><div class="list">${imp.map((r, i) => `<div class="row static"><span class="g">${esc(r.label)}<small>${r.err ? '<b style="color:var(--pc-non-texte)">' + esc(r.err) + '</b>' : esc(gridDiff(r))}</small></span><button class="btn small ghost" data-act="fimprm" data-i="${i}">Retirer</button></div>`).join('') || '<p class="empty">Aucune ligne lisible.</p>'}</div><label class="check"><input type="checkbox" data-fimpdel="1" ${S.fimpDel ? 'checked' : ''}><span>Supprimer les tarifs absents du fichier (repartir de zéro)</span></label>${imp.some((r) => !r.err) ? `<button class="btn main" data-act="fimpok">Valider l'import (${imp.filter((r) => !r.err).length} lignes)</button>` : ''}</div>` : ''}</details>`;
   return h + exportBtn('xlsxlic', 'Exporter la liste pour le trésorier (Excel)');
 }
@@ -229,6 +233,7 @@ export function memberPage(u) {
   let h = `<div class="card lift"><div class="chips">${ms.map((m) => `<span class="pill blue">${esc(roleLabel(m) + (m.team_id ? ' ' + teamName(m.team_id) : ''))}</span>`).join('')}</div>${ph ? `<a class="btn small ghost" href="tel:${esc(ph.replace(/\s/g, ''))}">${icon('phone', 18)}Appeler · ${esc(ph)}</a>` : '<span class="det">Téléphone non renseigné ou non visible.</span>'}</div>`;
   if (can) { const [f, ...l] = nm.split(' '); h += `<form id="memberf" data-id="${u}" class="card"><div class="kick">Modifier la fiche</div><div class="grid2">${field('mf1', 'Prénom', `<input id="mf1" name="first_name" value="${esc(f || '')}" required>`)}${field('mf2', 'Nom', `<input id="mf2" name="last_name" value="${esc(l.join(' '))}">`)}</div>${field('mf3', 'Téléphone', `<input id="mf3" name="phone" type="tel" value="${esc(ph || '')}">`)}<button class="btn main" type="submit">Enregistrer</button><p class="note">La modification est notée dans le journal du club (qui, quoi, quand).</p></form>`; }
   else if (isBoard()) h += '<p class="note">Cette personne est de ton niveau ou au-dessus dans le club : seul un rang supérieur peut modifier sa fiche.</p>';
+  if (hooks.memberExtra) h += hooks.memberExtra(u); // bêta 1.14.0 · n° 329 : contact d'urgence (bureau, coach de ses équipes)
   return h;
 }
 
@@ -273,6 +278,9 @@ export function clubTab() {
   // n° 101 : la gestion se fait dans l'espace (bouton « Mes rôles ») ; 5.1.0 (n° 190) : les demandes à valider aussi, plus dans l'onglet Club
     h += `<div class="card yellow" style="transform:none"><span class="kick" style="color:var(--pc-texte-ecran)">Code pour rejoindre le club</span><span class="codebox">${esc(c.join_code)}</span><button class="btn ink small" data-act="share">${icon('share', 18, '#FFFFFF')}Partager l'invitation</button></div>`;
   // 5.1.0 (n° 191) : la page « Gestion du club » n'existe plus ; la liste des membres (consulter) est dans l'onglet Club pour tous
+  // bêta 1.11.0 (claude/75 E) : vue simplifiée de la vitrine du club + ce qui n'est pas public (code, contacts) ; la liste des membres passe dans Mes rôles
+  // variante B (Gaël, 20 h 17) : l'onglet Club est la vitrine du club ; le code et les contacts (pas publics) juste sous l'en-tête ; les gymnases sont dans la vitrine
+  if (hooks.clubView) return hooks.clubView(h + contactsBlock());
   h += (hooks.vitrineCard ? hooks.vitrineCard() : '') + contactsBlock() + (hooks.gymsBlock ? hooks.gymsBlock() : '') + teamsBlock() + (board ? '' : feesBlock()) + membersBlock(); // bêta 1.8.2 · n° 305 : gymnases
   return h;
 }

@@ -15,6 +15,19 @@ import {
 } from './core.js';
 import { icon, crest } from './ui.js';
 import { missing } from './vie.js';
+import { catFix } from './equipes_import.js';
+// bêta 1.15.0 · n° 336 : fédération choisie dans une liste ; l'application signale ce qui ne colle pas avec le sport du club
+export const FEDS = ['FFBB', 'FFVolley', 'UFOLEP', 'Autre'];
+export const fedOf = (v) => { const s = String(v || '').trim(); if (!s) return ''; if (/ffbb|basket/i.test(s)) return 'FFBB'; if (/ffv|volley/i.test(s)) return 'FFVolley'; if (/ufolep/i.test(s)) return 'UFOLEP'; return s; };
+export function fedIssues(c, teams) {
+  const out = [], volley = /volley/i.test(c?.sport || ''), fed = fedOf(c?.federation), sp = volley ? 'volley' : 'basket';
+  if (fed === 'FFBB' && volley) out.push('La FFBB est la fédération du basket, et ton club est un club de volley.');
+  if (fed === 'FFVolley' && !volley) out.push('La FFVolley est la fédération du volley, et ton club est un club de basket.');
+  const bad = (teams || []).filter((t) => !t.foreign && catFix(t.category, c?.sport));
+  if (bad.length) out.push(`${bad.length > 1 ? bad.length + ' équipes ont' : 'L’équipe ' + bad[0].name + ' a'} une catégorie qui n’est pas du ${sp} (${[...new Set(bad.map((t) => t.category))].join(', ')}) : corrige-la dans les réglages de l’équipe.`);
+  if (fed === 'UFOLEP' && volley) out.push('Club UFOLEP : les classements lus automatiquement viennent de la FFVolley, ils ne concernent pas tes équipes UFOLEP.');
+  return out;
+}
 
 const DAY = 864e5;
 export const eur = (n) => (Math.round((+n || 0) * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €';
@@ -154,7 +167,7 @@ export function playersCard(link = '') {
 // =====================================================================
 // Espace du président (onglets dans js/v310.js)
 // =====================================================================
-const TFLT = { nocoach: ['Sans coach', (t) => !coachIdsOf(t.id).length], ghost: ['Mode fantôme', (t) => t.state === 'Fantôme'] };
+const TFLT = { arch: ['Archivées', () => false], nocoach: ['Sans coach', (t) => !coachIdsOf(t.id).length], ghost: ['Mode fantôme', (t) => t.state === 'Fantôme'] };
 function gymsNow() {
   if (S.gymsClub !== S.clubId) { S.gymsClub = S.clubId; S.gyms = null; const cid = S.clubId; sb.from('club_gyms').select('id,name,address,position,created_at').eq('club_id', cid).order('position').order('created_at').then(({ data }) => { if (S.clubId === cid) { S.gyms = Array.isArray(data) ? data : []; render(true); } }, () => {}); }
   return S.gyms || [];
@@ -173,7 +186,7 @@ function identityCard() {
   const lic = holderOf('Correspondant licences')[0], sec = holderOf('Secrétaire')[0];
   const facts = [
     ['Président', pid ? name(pid) : '—'],
-    ['Fédération', c.federation ? esc(c.federation) + (c.affiliation ? ' · n° ' + esc(c.affiliation) : ` · n° d’affiliation ${todo('à renseigner')}`) : todo('à renseigner')],
+    ['Fédération', c.federation ? esc(fedOf(c.federation)) + (c.affiliation ? ' · n° ' + esc(c.affiliation) : ` · n° d’affiliation ${todo('à renseigner')}`) : todo('à renseigner')],
     ['Gymnases', g.length ? esc(g.map((x) => x.name).join(' · ')) : todo('à ajouter')],
     ['Contact licences', esc(lic ? name(lic) : sec ? name(sec) + ' (secrétaire)' : pid ? name(pid) + ' (président)' : '—'), 'notph'],
     ['Sur mypocketclub', c.created_at ? 'depuis le ' + new Date(c.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—', 'notph'],
@@ -188,7 +201,7 @@ function identityCard() {
   const chips = [c.public_listed !== false ? chip('public_listed', 'Visible dans la recherche') : wrap('public_listed', 'idchip off', 'Absent de la recherche'), c.custom_header ? chip('custom_header', 'En-tête aux couleurs du club') : '',
     `<span class="idchip">Couleurs <span class="idsw" style="background:${esc(c.color1 || '#2F5BFF')}"></span><span class="idsw" style="background:${esc(c.color2 || '#FFC93C')}"></span></span>`].join('');
   return `<section class="card idcard" data-idcard="1"><div class="idtop"><span class="idcrest">${crest(c, 72)}</span><div class="idname"><div class="kick">Carte d’identité du club</div><h2>${esc(c.name || '')}</h2><div class="det">${esc([c.sport === 'Volley-ball' ? 'Volley' : 'Basket', (c.city || '') + dep, 'saison ' + SEASON].filter((x) => x.trim()).join(' · '))}</div><div class="idchips">${chips}</div></div>
-  <dl class="idfacts">${facts.map(([a, b, cl]) => `<div${cl ? ` class="${cl}"` : ''}><dt>${esc(a)}</dt><dd>${b}</dd></div>`).join('')}</dl>${canEdit ? `<button class="idedit" data-act="pclubedit" aria-label="Modifier la fiche du club">${icon('edit', 18)}</button>` : ''}</div>
+  <dl class="idfacts">${facts.map(([a, b, cl]) => `<div${cl ? ` class="${cl}"` : ''}><dt>${esc(a)}</dt><dd>${b}</dd></div>`).join('')}</dl>${canEdit ? (() => { const l = fedIssues(c, live()); return l.length ? `<div class="note warn" data-fedissues="1" style="margin-top:8px"><b>À vérifier</b>${l.map((x) => `<div>${esc(x)}</div>`).join('')}</div>` : ''; })() : ''}${canEdit ? `<button class="idedit" data-act="pclubedit" aria-label="Modifier la fiche du club">${icon('edit', 18)}</button>` : ''}</div>
   <div class="idnums">${nums.map(([n, l]) => `<div><b>${n}</b><span>${esc(l)}</span></div>`).join('')}</div></section>`;
 }
 function presTodo() {
@@ -211,10 +224,10 @@ function presTodo() {
 function bureauCard() {
   const rows = FONCTIONS.filter((f) => f !== 'Membre du bureau').map((f) => ({ f, hs: holderOf(f) }));
   const held = rows.filter((x) => x.hs.length), empty = rows.filter((x) => !x.hs.length && !/adjoint$/.test(x.f) && x.f !== 'Responsable sponsoring');
-  const pid = presId();
+  const pid = presId(), vp = hooks.vpMode && hooks.vpMode(), open = (f) => !vp || (hooks.VP_FNS || []).includes(f); // bêta 1.17.0 : vice-président
   const li = [`<div class="row static"><span class="g">${esc(pid ? name(pid) : '—')}<small>Président</small></span></div>`]
-    .concat(held.map(({ f, hs }) => `<button class="row" data-act="fview" data-v="${esc(f)}"><span class="g">${esc(hs.map(name).join(', '))}<small>${esc(fl(f))}</small></span><span class="chev"></span></button>`))
-    .concat(empty.length ? [`<button class="row" data-act="ptab" data-v="bureau"><span class="g"><span class="nobody">Sans titulaire · c’est toi en attendant</span><small>${esc(empty.map((x) => fl(x.f)).join(' · '))}</small></span><span class="pill wait">Désigner</span></button>`] : []);
+    .concat(held.map(({ f, hs }) => open(f) ? `<button class="row" data-act="fview" data-v="${esc(f)}"><span class="g">${esc(hs.map(name).join(', '))}<small>${esc(fl(f))}</small></span><span class="chev"></span></button>` : `<div class="row static"><span class="g">${esc(hs.map(name).join(', '))}<small>${esc(fl(f))}</small></span></div>`))
+    .concat(empty.length ? [vp ? `<div class="row static"><span class="g"><span class="nobody">Sans titulaire</span><small>${esc(empty.map((x) => fl(x.f)).join(' · '))}</small></span></div>` : `<button class="row" data-act="ptab" data-v="bureau"><span class="g"><span class="nobody">Sans titulaire · c’est toi en attendant</span><small>${esc(empty.map((x) => fl(x.f)).join(' · '))}</small></span><span class="pill wait">Désigner</span></button>`] : []);
   return `<section class="card"><div class="kh"><h3>Le bureau</h3>${klink('Toutes les fonctions', 'ptab', 'data-v="bureau"')}</div><div class="list">${li.join('')}</div></section>`;
 }
 const WEEK_TYPES = ['Match', 'Plateau', 'Tournoi', 'Événement', 'AG', 'Réunion'];
@@ -239,18 +252,27 @@ hooks.presVue = (more = '') => `<div class="dash" data-pro="1">${identityCard()}
 ${more ? `<div class="dsec"><div class="kick">Suivi du club</div>${more}</div>` : ''}</div>`;
 
 // Bureau : une carte par fonction (ouvre sa page, la même que celle de la personne), puis les responsabilités et « Fonctions du bureau »
-hooks.presBureau = (qui = '') => {
+hooks.presBureau = (qui = '', ro = false) => { // bêta 1.16.0 : ro = en lecture (vice-président)
   const rows = FONCTIONS.filter((f) => f !== 'Membre du bureau').map((f) => ({ f, hs: holderOf(f) })).filter((x) => x.hs.length || !/adjoint$/.test(x.f));
   const key3 = ['Vice-président', 'Secrétaire', 'Trésorier']; // comptées dans « Fonctions sans titulaire »
+  // bêta 1.17.0 (audit claude/21c, 1.1) : le vice-président ouvre la page des fonctions de ses accès ; nommer et retirer restent au président
+  if (ro) { const ok = (f) => (hooks.VP_FNS || []).includes(f);
+    return `<div class="dash" data-pro="1"><p class="note">Qui tient chaque fonction du bureau. Touche une fonction pour ouvrir sa page : ce que tu y fais est inscrit au journal à ton nom. Nommer et retirer restent au président.</p><div class="fgrid">${rows.map(({ f, hs }) => ok(f)
+      ? `<button class="fcard ${hs.length ? '' : 'none soft'}" data-act="fview" data-v="${esc(f)}"><span class="kick">${esc(fl(f))}</span><b>${hs.length ? esc(hs.map(name).join(', ')) : 'Personne'}</b><span class="det">Ouvrir sa page</span></button>`
+      : `<div class="fcard ${hs.length ? '' : 'none soft'}"><span class="kick">${esc(fl(f))}</span><b>${hs.length ? esc(hs.map(name).join(', ')) : 'Personne'}</b></div>`).join('')}</div></div>`; }
   const card = ({ f, hs }) => `<button class="fcard ${hs.length ? '' : key3.includes(f) ? 'none' : 'none soft'}" data-act="fview" data-v="${esc(f)}"><span class="kick">${esc(fl(f))}</span><b>${hs.length ? esc(hs.map(name).join(', ')) : 'Personne'}</b><span class="det">${hs.length ? 'Ouvrir sa page' : 'C’est toi en attendant · Désigner'}</span></button>`;
   return `<div class="dash" data-pro="1"><div class="bhead"><p class="note">Chaque fonction a sa page : tu vois exactement ce que voit la personne qui la tient, sauf ce que tu lui masques dans Réglages › Droits. Ce que tu y fais est inscrit au journal à ton nom.</p><button class="btn main small" data-act="fonctions">${icon('user', 18)}Nommer, retirer, accès en plus</button></div><div class="fgrid">${rows.map(card).join('')}</div><details class="card" data-qui="1"><summary>Qui s’occupe de quoi sans titulaire</summary>${qui}</details></div>`;
 };
 
 // Équipes : filtres, tableau (ordinateur) ou liste (téléphone, tablette), puis créer, importer et doublons
 hooks.presEquipes = (tools = '', add = '') => {
-  const all = live(), flt = TFLT[S.tflt], l = flt ? all.filter(flt[1]) : all, pres = Object.fromEntries(presenceByTeam().map((x) => [x.t.id, x]));
+  // bêta 1.12.1 · n° 330 et 331 : « Équipes / Joueurs » (l'effectif du club, même écran que le secrétariat), « Créer une équipe » en haut, filtre « Archivées »
+  const arch = S.teams.filter((t) => !t.deleted_at && t.state === 'Archivée' && !t.foreign);
+  const all = live(), flt = TFLT[S.tflt], l = S.tflt === 'arch' ? arch : flt ? all.filter(flt[1]) : all, pres = Object.fromEntries(presenceByTeam().map((x) => [x.t.id, x]));
   const chip = (v, lab, n) => `<button class="chip" data-act="tflt" data-v="${v}" aria-pressed="${(S.tflt || '') === v}">${esc(lab)} · ${n}</button>`;
-  const head = `<div class="chips">${chip('', 'Toutes', all.length)}${chip('nocoach', 'Sans coach', all.filter(TFLT.nocoach[1]).length)}${chip('ghost', 'Mode fantôme', all.filter(TFLT.ghost[1]).length)}</div>`;
+  const head = `<div class="chips">${chip('', 'Toutes', all.length)}${chip('nocoach', 'Sans coach', all.filter(TFLT.nocoach[1]).length)}${chip('ghost', 'Mode fantôme', all.filter(TFLT.ghost[1]).length)}${arch.length ? chip('arch', 'Archivées', arch.length) : ''}</div>`;
+  // bêta 1.15.1 · n° 337 : l'effectif du club est un onglet à part (Président › Effectif) ; plus de bouton « Équipes / Joueurs »
+  const top = tools ? `<div class="eqtop"><button class="btn small main" data-act="tcreateopen">${icon('plus', 18)}Créer une équipe</button></div>` : '';
   const stat = (t) => (t.state === 'Fantôme' ? tag('Mode fantôme', '') : !coachIdsOf(t.id).length ? tag('Sans coach', 'wait') : tag('Active', 'ok'));
   const fee = (t) => { const r = ownPlayers().filter((p) => p.team_id === t.id).map((p) => S.padmin.find((a) => a.player_id === p.id)).filter((a) => a && !a.nofee && a.fee_amount != null); return r.length ? pct(r.filter((a) => (+a.fee_paid || 0) >= +a.fee_amount).length, r.length) + ' %' : '—'; };
   const lic = (t) => { const r = ownPlayers().filter((p) => p.team_id === t.id); return r.filter((p) => S.padmin.find((a) => a.player_id === p.id)?.licence_state === 'Licencié').length + ' / ' + r.length; };
@@ -261,14 +283,17 @@ hooks.presEquipes = (tools = '', add = '') => {
   const list = `<div class="card notpc"><div class="list">${sorted.map((t) => `<button class="row" data-act="tsopen" data-id="${t.id}"><span class="g">${esc(t.name)}<small>${esc([t.category !== t.name ? t.category : '', coachIdsOf(t.id).length ? coachIdsOf(t.id).map(name).join(', ') : 'sans coach', plural(nb(t), 'joueur')].filter(Boolean).join(' · '))}</small></span>${t.state === 'Fantôme' ? tag('fantôme', '') : ''}<span class="chev"></span></button>`).join('')}</div></div>`;
   const body = sorted.length ? table + list : `<p class="empty">${flt ? 'Aucune équipe dans ce cas.' : 'Aucune équipe pour l’instant.'}</p>`;
   const stats = canAllStats() ? `<button class="btn small" data-act="cstats" style="align-self:flex-start">${icon('team', 18)}Statistiques des équipes</button>` : ''; // n° 286
-  return `<div class="dash" data-pro="1"><div class="eqhead"><div class="det">${plural(all.length, 'équipe')} · ${plural(ownPlayers().length, 'joueur')} · ${plural(new Set(S.members.filter((m) => m.role === 'coach' && m.status === 'active').map((m) => m.user_id)).size, 'coach', 'coachs')}</div>${head}${stats}</div>${body}<div class="dsec" id="eqtools"><div class="kick">Créer, importer, doublons</div>${tools}${add}</div></div>`;
+  return `<div class="dash" data-pro="1">${top}<div class="eqhead"><div class="det">${plural(all.length, 'équipe')} · ${plural(ownPlayers().length, 'joueur')} · ${plural(new Set(S.members.filter((m) => m.role === 'coach' && m.status === 'active').map((m) => m.user_id)).size, 'coach', 'coachs')}</div>${head}${stats}</div>${body}<div class="dsec" id="eqtools"><div class="kick">Créer, importer, doublons</div>${tools}${add}</div></div>`;
 };
+
+// bêta 1.15.1 · n° 337 : Président › Effectif (l'effectif du club, même liste que le secrétariat)
+hooks.presEffectif = () => `<div class="dash" data-pro="1">${(hooks.clubPlayers ? hooks.clubPlayers() : '') || '<p class="empty">Pas de liste des joueurs pour ta fonction.</p>'}</div>`;
 
 // Réglages › Club : fiche du club (fédération, numéro d'affiliation) ; président et vice-président (vérifié par la base)
 hooks.clubIdForm = () => {
   if (!(isPresident() || isVP())) return '';
   const c = club() || {};
-  return `<form id="clubidf" class="card" data-clubid="1"><b>Fiche du club</b><p class="note" style="margin:0">Affichées sur la carte d’identité du club (Vue d’ensemble), pour les membres.</p><div class="grid2"><div class="field"><label for="cfed">Fédération</label><input id="cfed" name="federation" maxlength="40" placeholder="FFBB, FFVolley, UFOLEP…" value="${esc(c.federation || '')}"></div><div class="field"><label for="caff">N° d’affiliation</label><input id="caff" name="affiliation" maxlength="30" value="${esc(c.affiliation || '')}"></div></div><button class="btn main small" type="submit">Enregistrer la fiche</button></form>`;
+  return `<form id="clubidf" class="card" data-clubid="1"><b>Fiche du club</b><p class="note" style="margin:0">Affichées sur la carte d’identité du club (Vue d’ensemble), pour les membres.</p><div class="grid2"><div class="field"><label for="cfed">Fédération</label><select id="cfed" name="federation"><option value="">—</option>${FEDS.concat(fedOf(c.federation) && !FEDS.includes(fedOf(c.federation)) ? [fedOf(c.federation)] : []).map((f) => `<option ${fedOf(c.federation) === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div><div class="field"><label for="caff">N° d’affiliation</label><input id="caff" name="affiliation" maxlength="30" value="${esc(c.affiliation || '')}"></div></div>${(() => { const l = fedIssues(c, S.teams.filter((t) => !t.deleted_at && t.state !== 'Archivée')); return l.length ? `<div class="note warn" data-fedissues="1"><b>À vérifier</b>${l.map((x) => `<div>${esc(x)}</div>`).join('')}</div>` : ''; })()}<button class="btn main small" type="submit">Enregistrer la fiche</button></form>`;
 };
 Object.assign(FORMS, {
   clubidf: async (v) => {
@@ -292,7 +317,7 @@ hooks.presSubs = (sub) => {
     if (d.querySelector('[aria-current=page]')) par.removeAttribute('aria-current');
     par.after(d);
   };
-  const rows = FONCTIONS.filter((f) => f !== 'Membre du bureau').filter((f) => holderOf(f).length || !/adjoint$/.test(f));
+  const rows = FONCTIONS.filter((f) => f !== 'Membre du bureau').filter((f) => holderOf(f).length || !/adjoint$/.test(f)).filter((f) => !(hooks.vpMode && hooks.vpMode()) || (hooks.VP_FNS || []).includes(f)); // bêta 1.17.0
   add('bureau', rows.map((f) => `<button data-act="fview" data-v="${esc(f)}" ${curF === f ? 'aria-current="page"' : ''}>${esc(SHORT[f] || fl(f))}</button>`));
   add('equipes', [`<button data-act="ptab" data-v="equipes" data-eq="liste" ${S.eqsub !== 'outils' ? 'aria-current="page"' : ''}>Toutes</button>`, `<button data-act="eqtools" ${S.eqsub === 'outils' ? 'aria-current="page"' : ''}>Créer et importer</button>`]);
 };
@@ -306,7 +331,7 @@ Object.assign(ACTIONS, {
       t.classList.add('todo-hl'); t.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }, 60);
   },
-  pclubedit: () => { S.ptab = 'reglages'; S.casq = 'president'; S.view = { type: 'espace' }; render(); setTimeout(() => { const f = document.querySelector('[data-clubid]'); f?.scrollIntoView({ block: 'start', behavior: 'smooth' }); f?.querySelector('input')?.focus({ preventScroll: true }); }, 60); },
-  eqtools: () => { S.ptab = 'equipes'; S.eqsub = 'outils'; S.casq = 'president'; if (S.view?.type !== 'espace') S.view = { type: 'espace' }; render(true); setTimeout(() => document.getElementById('eqtools')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); },
+  pclubedit: () => { S.ptab = 'reglages'; S.casq = hooks.presK ? hooks.presK() : 'president'; S.view = { type: 'espace' }; render(); setTimeout(() => { const f = document.querySelector('[data-clubid]'); f?.scrollIntoView({ block: 'start', behavior: 'smooth' }); f?.querySelector('input')?.focus({ preventScroll: true }); }, 60); },
+  eqtools: () => { S.ptab = 'equipes'; S.eqsub = 'outils'; S.casq = hooks.presK ? hooks.presK() : 'president'; if (S.view?.type !== 'espace') S.view = { type: 'espace' }; render(true); setTimeout(() => document.getElementById('eqtools')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); },
 });
 void toast; void refresh; void hasArea; void teamName;
