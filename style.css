@@ -630,6 +630,7 @@ button.pill.armed{background:var(--pc-non-texte);color:var(--pc-papier)}
 .obrt{flex:1;font-family:var(--pc-titre);font-weight:800;font-size:18px}
 .obchev{color:var(--pc-texte-doux)}
 .obrb{padding:0 12px 12px}
+.obvid{margin-top:10px;text-decoration:none;display:inline-flex;align-items:center} /* bêta 2.2.0 : lien vers la vidéo du rôle */
 .obpill{position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:7;background:var(--pc-jaune);color:var(--pc-encre);border:0;border-radius:24px;min-height:48px;padding:0 18px;font-weight:700;font-size:15px;box-shadow:0 8px 22px rgba(17,22,46,.2)}
 html:has(.obov) body{overflow:hidden}
 @media (min-width:600px){
@@ -1208,3 +1209,133 @@ button:not(:disabled):active,a.btn:active,[role=button]:active{opacity:.72}
 .stchev{font-size:16px;color:var(--pc-texte-doux)}
 .stdet{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin:-4px 0 4px;border-radius:16px;background:var(--pc-fond);font-size:15px;line-height:1.45}
 .stdet .btn{align-self:flex-start}
+.evpubc{border:2px solid var(--pc-jaune)} /* bêta 2.3.0 · n° 345 : rendez-vous public */
+
+/* bêta 2.4.0 · n° 346 (chantier claude/80) : comptes du club. Tablette et ordinateur : tout ; téléphone : consultation seule. */
+.cpt{display:flex;flex-direction:column;gap:16px}
+.cpt .kgrid{grid-template-columns:minmax(0,1fr)}
+.cpt .cpt-pc{display:none}
+.cpt .arow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--pc-trait);font-size:15px}
+.cpt .arow.nob{border-top:0}
+.cpt .amt{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.cpt .amt.pos,.cpt .khero.pos{color:var(--pc-oui-texte)}
+.cpt .cbar{display:block;height:12px;border-radius:6px;background:var(--pc-bleu-pale);overflow:hidden}
+.cpt .cbar > span{display:block;height:100%;border-radius:6px;background:var(--pc-texte-ecran)}
+.cpt .cbar > span.rec{background:var(--pc-oui-texte)}
+.cpt .cgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.cpt .cbars{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.cpt .cb{display:grid;grid-template-columns:minmax(120px,40%) minmax(40px,1fr) auto;align-items:center;gap:12px;font-size:15px}
+.cpt .ptable td small{display:block;font-size:13px;color:var(--pc-texte-doux)}
+.cpt .ptable td .btns{justify-content:flex-end;flex-wrap:nowrap}
+.cpt .ptable td .btns .btn{flex:none}
+.cpt .ptable td:first-child{white-space:nowrap}
+.cpt .btns.cpt-pc .btn{flex:none}
+.cpt .list .row.static{gap:12px}
+.cpt .list button.row{width:100%;gap:12px;text-align:left}
+/* 2.4.1 : « + Dépense » et « + Recette » sur tous les écrans ; comptes et virements sur tablette et ordinateur */
+.cpt .cptbar{display:flex;flex-wrap:wrap;gap:10px}
+.cpt .cptbar .btn{flex:none}
+.cpt .cptbar .btn.add{flex:1 1 130px}
+.cpt .btn.cpt-pc{display:none}
+.cpt #cptline .btns{flex-wrap:wrap}
+.cpt #cptline .btns .btn{flex:1 1 150px;white-space:nowrap}
+@media (min-width:600px){
+  .cpt .cptbar .btn.add{flex:none}
+  .cpt .btn.cpt-pc{display:inline-flex}
+  .cpt .cpt-pc{display:block}.cpt .cpt-pc.flex{display:flex}.cpt .cpt-pc.grid{display:grid}
+  .cpt .cpt-tel{display:none!important}
+  .cpt .kgrid{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+}
+.cpt .ptable .cwide{display:none}
+@media (min-width:960px){.cpt .cgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.cpt .ptable .cwide{display:table-cell}.cpt .ptable td small.cnarrow{display:none}}
+
+/* bêta 2.5.0 · n° 347 (chantier claude/80, lot 2) : relevé de banque */
+.cpt .bksub{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.cpt .bksub h4{margin:6px 0 0;font-size:15px;color:var(--pc-texte-doux)}
+.cpt .bk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--pc-trait)}
+.cpt .bk .g{display:flex;flex-direction:column;min-width:0}
+.cpt .bk .g b{overflow-wrap:anywhere}
+.cpt .bk .g small,.cpt .bk .bkg{font-size:13px;color:var(--pc-texte-doux)}
+.cpt .bk .bkf,.cpt .bk .bka,.cpt .bk .bkg{grid-column:1 / -1}
+.cpt .bk .bkf{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:var(--pc-oui-texte)}
+.cpt .bk .bka{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cpt .bk .bka select{flex:1 1 220px;min-height:44px;border-radius:14px;border:2px solid var(--pc-trait);padding:0 12px;font:inherit;background:var(--pc-papier);color:var(--pc-texte-ecran);max-width:100%}
+.cpt .bk .bka .btn{flex:none}
+.cpt .bkprev td,.cpt .bkprev th{font-size:13px;white-space:nowrap}
+.cpt .bkprev tr.hd td{font-weight:700;background:var(--pc-bleu-pale)}
+.cpt .ptable td .klink{font-size:13px;margin-left:6px}
+
+/* bêta 2.6.0 · n° 348 (chantier claude/80, lot 3) : vues Budget et Bilan */
+.cpt .cptviews{display:flex;flex-wrap:wrap;gap:8px}
+.cpt .bdhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:6px 0 12px}
+.cpt .cptfy,.cpt .bilset select{min-height:44px;border-radius:14px;border:2px solid var(--pc-trait);padding:0 12px;font:inherit;font-weight:700;background:var(--pc-papier);color:var(--pc-texte-ecran)}
+.cpt .bdsum{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.cpt .bdsum .card{padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.cpt .bdsum .amt{font-size:20px}
+.cpt .bdt,.cpt .bilt{width:100%;border-collapse:collapse;margin-bottom:12px}
+.cpt .bdt th[scope=row],.cpt .bilt th[scope=row]{text-align:left;font-weight:500;padding:8px 10px;border-bottom:1px solid var(--pc-trait);font-size:15px}
+.cpt .bilt th[scope=row] small{display:block;font-size:12px;color:var(--pc-texte-doux)}
+.cpt .bdt td,.cpt .bilt td{padding:8px 10px;border-bottom:1px solid var(--pc-trait);font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cpt td.r,.cpt th.r{text-align:right}
+.cpt tr.tot th,.cpt tr.tot td{font-weight:700;border-top:2px solid var(--pc-texte-ecran)}
+.cpt tr.sub td{white-space:normal;background:var(--pc-bleu-pale)}
+.cpt .bdin{width:110px;min-height:44px;border-radius:12px;border:2px solid var(--pc-trait);padding:0 10px;font:inherit;text-align:right;background:var(--pc-papier);color:var(--pc-texte-ecran)}
+.cpt .neg{color:var(--pc-non-texte);font-weight:700}
+.cpt .pos{color:var(--pc-oui-texte)}
+.cpt .cbar > span.over{background:var(--pc-non-texte)}
+.cpt .bilh{margin:18px 0 6px;font-size:16px}
+.cpt .bilchk{margin-top:10px;padding:10px 14px;border:3px solid var(--pc-jaune);border-radius:18px;background:var(--pc-attente-fond)}
+.cpt .bilset{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:15px}
+@media (max-width:599px){.cpt .bdin{width:84px}.cpt .bdt td,.cpt .bilt td,.cpt .bdt th[scope=row],.cpt .bilt th[scope=row]{padding:8px 6px;font-size:14px}}
+/* bêta 2.9.0 · n° 353 : « Qui fait quoi au bureau ? » (js/b290.js) ; ordinateur : titres à plat ; tablette et téléphone : titres à la verticale, pastilles réduites */
+.qfp .qfback{align-self:flex-start;border-radius:999px}
+.qfp .qft{margin:4px 0 0;font-size:26px;color:var(--pc-titre)}
+.qfleg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:15px;color:var(--pc-texte-doux)}
+.qfleg span:not(.qf):not(.lg):not(.sm):not(.sr){margin-right:8px}
+.qftel{display:none}
+.qfwrap{padding:6px 10px;overflow-x:auto}
+.qftab{width:100%;border-collapse:collapse;font-size:15px}
+.qftab thead th{font-size:14px;font-weight:700;color:var(--pc-texte-doux);text-align:center;padding:12px 6px;white-space:nowrap}
+.qftab thead th:first-child{text-align:left}
+.qftab tbody tr{border-top:1px solid var(--pc-trait)}
+.qftab tbody th{text-align:left;font-weight:400;padding:0;min-width:200px;max-width:300px}
+.qftab td{text-align:center;padding:8px 6px}
+.qfn{all:unset;display:block;cursor:default;padding:10px 6px;width:100%;box-sizing:border-box}
+.qfn b{display:block;font-size:16px;color:var(--pc-titre)}
+.qfn small{display:block;font-size:13px;color:var(--pc-texte-doux);margin-top:2px;line-height:1.4}
+.qf{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.qf.ok{width:30px;height:30px;border-radius:50%;background:var(--pc-oui-fond);color:var(--pc-oui-texte)}
+.qf.part .lg,.qf.read .lg{padding:3px 12px;border-radius:999px;font-weight:700;font-size:14px}
+.qf.part .lg,.qf.part .sm{background:var(--pc-attente-fond);color:var(--pc-attente-texte)}
+.qf.read .lg,.qf.read .sm{background:var(--pc-bleu-pale);color:var(--pc-action)}
+.qf .sm{display:none;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.qf.no{color:var(--pc-texte-doux)}
+@media (max-width:959px){
+  .qftab thead th:not(:first-child){vertical-align:bottom;padding:8px 2px}
+  .qftab thead th:not(:first-child) span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
+  .qftab td{padding:6px 2px}
+  .qf .lg{display:none}
+  .qf .sm{display:inline-flex}
+  .qftab tbody th{min-width:150px}
+}
+@media (max-width:599px){
+  .qftel{display:block}
+  .qfn{cursor:pointer}
+  .qfd{display:none}
+  .qftab tr.open .qfd{display:inline}
+  .qftab tbody th{min-width:0;width:112px;max-width:112px}
+  .qfn{padding:10px 4px 10px 2px}
+  .qfn b{font-size:15px;overflow-wrap:anywhere}
+  .qftab td{padding:6px 1px}
+  .qftab thead th:not(:first-child){padding:8px 1px}
+  .qf.ok,.qf .sm{width:24px;height:24px}
+  .qf.ok svg{width:14px;height:14px}
+  .qfwrap{padding:4px 4px}
+}
+
+/* bêta 2.9.1 · n° 354 : une équipe ouverte dans l'espace d'un rôle du bureau (js/b291.js) */
+.peq{gap:14px}
+.peq .peqback{align-self:flex-start;border-radius:999px}
+.peqhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.peqtabs{margin-top:-2px}
+.peqstats>.chips:first-child{display:none}

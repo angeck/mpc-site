@@ -39,10 +39,23 @@ export function makeRender(V, opts = {}) {
     const pal = [club, ...PALETTE.filter((c) => c.toLowerCase() !== String(club).toLowerCase())];
     return Object.fromEntries(names.map((n, i) => [n, pal[i % pal.length]]));
   }
+  // bêta 2.9.2 · n° 355 : deux équipes au même moment (même gymnase ou non) se partagent la colonne du jour, côte à côte
+  function lanes(list) {
+    const it = list.map((s) => { const a = toMin(s.start); return { s, a, b: a + (+s.min || 90) }; }).sort((p, q) => p.a - q.a || p.b - q.b);
+    let group = [], end = -1, ends = [];
+    const close = () => { const n = ends.length; group.forEach((g) => { g.n = n; }); group = []; ends = []; };
+    for (const g of it) {
+      if (g.a >= end && group.length) close();
+      let i = ends.findIndex((e) => e <= g.a); if (i < 0) { i = ends.length; ends.push(g.b); } else ends[i] = g.b;
+      g.i = i; group.push(g); end = Math.max(end, g.b);
+    }
+    close();
+    return it;
+  }
   function planning(d) {
     const slots = arr(d.slots), teams = Object.fromEntries(arr(d.teams).map((t) => [t.id, t])), club = d.club.color1;
     const hidden = arr(d.teams).filter((t) => t.slots_hidden).map((t) => t.name);
-    if (!slots.length) return `<div class="carte" style="padding:20px"><p class="empty">${hidden.length ? 'Horaires sur demande : écris au club.' : 'Le planning de la saison sera bientôt en ligne.'}</p></div>`;
+    if (!slots.length) return `<div class="carte" style="padding:20px"><p class="empty">${hidden.length ? 'Horaires sur demande : écris au club.' : 'Le calendrier des entraînements sera bientôt en ligne.'}</p></div>`;
     const col = gymColors(arr(d.allSlots || slots), club), days = [...new Set(slots.map((s) => +s.day))].sort();
     const show = [1, 2, 3, 4, 5].concat(days.filter((x) => x > 5)).filter((x) => days.includes(x) || x <= 5);
     const t0 = Math.floor(Math.min(...slots.map((s) => toMin(s.start))) / 60), t1 = Math.ceil(Math.max(...slots.map((s) => toMin(s.start) + (+s.min || 90))) / 60);
@@ -50,8 +63,9 @@ export function makeRender(V, opts = {}) {
     const short = innerWidth < 960;
     const cal = `<div class="carte cal"><div class="calrow"><div class="ax"></div>${show.map((x) => `<div class="calday"><h4>${short ? DAYS[x - 1].slice(0, 3) + '.' : DAYS[x - 1]}</h4></div>`).join('')}</div>
       <div class="calrow"><div class="ax" style="height:${H}px">${Array.from({ length: t1 - t0 }, (_, i) => `<span class="calax" style="top:${i * pxH - 8}px">${t0 + i} h</span>`).join('')}</div>
-      ${show.map((x) => `<div class="calday"><div class="calcol" style="height:${H}px">${slots.filter((s) => +s.day === x).map((s) => { const a = toMin(s.start), b = a + (+s.min || 90);
-        return `<div class="slot" style="top:${(a / 60 - t0) * pxH + 2}px;height:${((b - a) / 60) * pxH - 4}px;background:${col[s.gym || 'Lieu à préciser']}"><b>${esc(teams[s.team]?.name || 'Équipe')}</b><span>${hmC(a)}–${hmC(b)}</span></div>`; }).join('')}</div></div>`).join('')}</div></div>`;
+      ${show.map((x) => `<div class="calday"><div class="calcol" style="height:${H}px">${lanes(slots.filter((s) => +s.day === x)).map(({ s, a, b, i, n }) => {
+        const pos = n > 1 ? `left:calc(${(i * 100) / n}% + 2px);right:auto;width:calc(${100 / n}% - 4px);padding:6px ${n > 2 ? 3 : 6}px` : '';
+        return `<div class="slot${n > 1 ? ' slotn' : ''}" style="top:${(a / 60 - t0) * pxH + 2}px;height:${((b - a) / 60) * pxH - 4}px;${pos};background:${col[s.gym || 'Lieu à préciser']}" title="${esc(teams[s.team]?.name || 'Équipe')} · ${hmC(a)}–${hmC(b)}"><b>${esc(teams[s.team]?.name || 'Équipe')}</b><span>${hmC(a)}–${hmC(b)}</span></div>`; }).join('')}</div></div>`).join('')}</div></div>`;
     const list = `<div class="carte callist">${days.map((x) => `<div class="d"><b>${DAYS[x - 1]}</b>${slots.filter((s) => +s.day === x).map((s) => { const a = toMin(s.start), b = a + (+s.min || 90);
       return `<div class="l"><span class="dot" style="background:${col[s.gym || 'Lieu à préciser']}"></span><span style="flex:0 0 130px">${hmOf(a)} – ${hmOf(b)}</span><b style="flex:1;min-width:0">${esc(teams[s.team]?.name || 'Équipe')}</b></div>`; }).join('')}</div>`).join('')}</div>`;
     const legend = `<div class="legend">${Object.entries(col).filter(([g]) => slots.some((x) => (x.gym || 'Lieu à préciser') === g)).map(([g, c]) => `<span><span class="dot" style="background:${c}"></span>${esc(g)}</span>`).join('')}${hidden.length ? `<span>${esc(hidden.join(', '))} : horaires sur demande</span>` : ''}</div>`;
@@ -66,6 +80,31 @@ export function makeRender(V, opts = {}) {
   }
   const when = (iso) => { const d = new Date(iso); const s = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Paris' }); const h = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ').replace(/ h 00$/, ' h'); return `${s.charAt(0).toUpperCase() + s.slice(1)} · ${h}`; };
 
+  // ---------- bêta 2.3.0 · n° 345 (chantier claude/79) : rendez-vous rendus publics ----------
+  // d.events = [{ id, at, type, title, place, opponents, home, audience, team_ids, teams, duration_min, all_day, image }] (à venir, déjà filtrés par la base)
+  // opts.evImg(path) ou d.evimg[path] = adresse lisible de l'affiche (lien signé), quand elle est arrivée
+  const today0 = () => { const x = new Date(); x.setHours(0, 0, 0, 0); return x; };
+  const upEvents = (d) => arr(d.events).filter((e) => new Date(e.at) >= today0());
+  const evImg = (d, e) => (e.image ? (opts.evImg ? opts.evImg(e.image) : (d.evimg || {})[e.image]) || null : null);
+  const evWhere = (e) => [e.place, e.home === false ? 'à l’extérieur' : ''].filter(Boolean).join(' · ');
+  const evWhen = (e) => (e.all_day ? when(e.at).split(' · ')[0] + ' · toute la journée' : when(e.at));
+  const evCover = (d, e, big) => { const u = evImg(d, e);
+    if (u) return `<div class="evimg${big ? ' big' : ''}"><span class="bg" style="background-image:url('${esc(u)}')"></span><img src="${esc(u)}" alt="Affiche : ${esc(e.title)}"></div>`;
+    return `<div class="evimg none${big ? ' big' : ''}" style="background:linear-gradient(150deg,var(--club,#2F5BFF),#11162E)"><b>${esc(e.title)}</b></div>`; };
+  const evCard = (d, e) => `<a class="carte evcard" href="${esc(here('#ev=' + e.id))}">${evCover(d, e)}<div class="evt"><span class="pill${e.type === 'Événement' ? ' ok' : ''}">${esc(e.type)}</span><b>${esc(e.title)}</b><span class="doux">${esc(evWhen(e))}${e.place ? ' · ' + esc(String(e.place).split(',')[0]) : ''}</span></div></a>`;
+  const evOf = (d, id) => upEvents(d).find((e) => e.id === id) || null;
+  function eventBlocks(d, e) {
+    const end = !e.all_day && e.duration_min ? new Date(new Date(e.at).getTime() + e.duration_min * 60e3) : null;
+    const endTxt = end ? ' à ' + end.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ').replace(/ h 00$/, ' h') : '';
+    const forWho = e.audience === 'club' || !e.teams ? 'Ouvert à tous : familles, amis, voisins' : `${esc(e.teams)}${e.opponents ? ' contre ' + esc(e.opponents) : ''} · ouvert au public`;
+    const q = e.place ? encodeURIComponent(e.place) : '';
+    return `<section class="blk" data-b="ev"><div class="grid2 evpage" style="align-items:start">${evCover(d, e, true)}<div style="display:flex;flex-direction:column;gap:16px">
+      <h2 class="h2" style="margin:0">${esc(e.title)}</h2>
+      <div class="carte rows"><div class="r"><div class="a">Quand</div><div class="b">${esc(evWhen(e))}${esc(endTxt)}</div></div>${e.place ? `<div class="r"><div class="a">Où</div><div class="b">${esc(evWhere(e))}</div></div>` : ''}<div class="r"><div class="a">Pour qui</div><div class="b">${forWho}</div></div></div>
+      <div class="vbtns">${q ? `<a class="btn jaune" href="https://www.google.com/maps/dir/?api=1&destination=${q}" target="_blank" rel="noopener">${ic('pin', 18)}Itinéraire</a>` : ''}<button class="btn blanc" data-a="evshare" data-id="${esc(e.id)}">Partager</button><button class="btn blanc" data-a="form" data-k="essai">Venir faire un essai au club</button></div>
+    </div></div></section>`;
+  }
+
   // ---------- contenu de chaque bloc (vide = rien en public, « à remplir » en édition) ----------
   function body(k, d) {
     const c = d.content || {}, club = d.club;
@@ -74,9 +113,13 @@ export function makeRender(V, opts = {}) {
       if (!p && !vals.length) return '';
       return `<div class="grid2" style="align-items:start"><div><h2 class="h2">Le club</h2><p style="margin:0" class="doux">${esc(p)}</p></div>${vals.length ? `<div class="chips" style="align-content:flex-start">${vals.map((v) => `<span class="chip">${esc(v)}</span>`).join('')}</div>` : '<div></div>'}</div>`;
     }
-    if (k === 'planning') return `<div class="vhead"><div><h2 class="h2" style="margin-bottom:4px">Planning de la semaine</h2><div class="doux" style="font-size:15px">Entraînements de la saison ${esc(d.season)}</div></div></div>${planning(d)}${teamsBlock(d)}`;
+    if (k === 'planning') return `<div class="vhead"><div><h2 class="h2" style="margin-bottom:4px">Calendrier des entraînements</h2><div class="doux" style="font-size:15px">Entraînements de la saison ${esc(d.season)}</div></div></div>${planning(d)}${teamsBlock(d)}`;
     if (k === 'matchs') {
-      const m = arr(d.matches); if (!m.length) return '';
+      // bêta 2.3.0 · n° 345 : les rendez-vous rendus publics (cartes avec affiche), puis les autres matchs à domicile
+      const evs = upEvents(d), same = (x) => evs.some((e) => +new Date(e.at) === +new Date(x.at) && String(arr(e.team_ids).sort()) === String(arr(x.team_ids).sort()));
+      const m = arr(d.matches).filter((x) => !same(x));
+      if (evs.length) return `<div class="vhead"><div><h2 class="h2" style="margin-bottom:4px">À venir au club</h2><div class="doux" style="font-size:15px">Matchs et événements ouverts à tous</div></div></div><div class="grid3 evcards">${evs.map((e) => evCard(d, e)).join('')}</div>${m.length ? `<div class="carte rows" style="margin-top:16px">${m.map((x) => `<div class="r"><div class="a">${esc(when(x.at))}</div><div class="b">${esc(x.teams || x.type)}${x.opponents ? ` reçoi${/·/.test(x.teams || '') ? 'vent' : 't'} ${esc(x.opponents)}` : ` · ${esc(x.type)}`}</div><div class="doux" style="font-size:14px">${esc(x.gym || '')}</div></div>`).join('')}</div>` : ''}`;
+      if (!m.length) return '';
       return `<h2 class="h2">Viens nous encourager</h2><div class="carte rows">${m.map((x) => `<div class="r"><div class="a">${esc(when(x.at))}</div><div class="b">${esc(x.teams || x.type)}${x.opponents ? ` reçoi${/·/.test(x.teams || '') ? 'vent' : 't'} ${esc(x.opponents)}` : ` · ${esc(x.type)}`}</div><div class="doux" style="font-size:14px">${esc(x.gym || '')}</div></div>`).join('')}</div>`;
     }
     if (k === 'resultats') {
@@ -90,7 +133,7 @@ export function makeRender(V, opts = {}) {
       const g = arr(d.gyms); if (!g.length) return '';
       const col = gymColors(arr(d.allSlots || d.slots), club.color1);
       return `<h2 class="h2">Nos gymnases</h2><div class="grid2">${g.map((x) => { const q = encodeURIComponent([x.name, x.address].filter(Boolean).join(', '));
-        return `<div class="carte gym"><a class="map" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">${ic('pin', 22)}Voir sur la carte</a><div class="in">${col[x.name] ? `<span class="dot" style="background:${col[x.name]}"></span>` : ''}<div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="doux" style="font-size:14px">${esc(x.address || '')}</div></div><a href="https://www.google.com/maps/dir/?api=1&destination=${q}" target="_blank" rel="noopener" class="itin" style="font-weight:700;text-decoration:none;flex:none">Itinéraire</a></div></div>`; }).join('')}</div>`;
+        return `<div class="carte gym"><a class="map" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">${ic('pin', 22)}Voir sur la carte</a><div class="in">${col[x.name] ? `<span class="dot" style="background:${col[x.name]}"></span>` : ''}<div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="doux" style="font-size:14px">${esc(x.address || '')}</div>${x.partner ? `<div class="doux" style="font-size:13px">Gymnase de ${esc(x.partner)}, club partenaire</div>` : ''}</div><a href="https://www.google.com/maps/dir/?api=1&destination=${q}" target="_blank" rel="noopener" class="itin" style="font-weight:700;text-decoration:none;flex:none">Itinéraire</a></div></div>`; }).join('')}</div>`;
     }
     if (k === 'inscrire') {
       const tiles = [
@@ -124,7 +167,8 @@ export function makeRender(V, opts = {}) {
   }
 
   function blocks(d) {
-    const order = V.ed ? V.draft.order : orderOf(d.layout), hidden = new Set(V.ed ? V.draft.hidden : arr(d.layout?.hidden));
+    const order = V.ed ? V.draft.order : orderOf(d.layout, upEvents(d).length > 0),   // bêta 2.9.0 · n° 352
+      hidden = new Set(V.ed ? V.draft.hidden : arr(d.layout?.hidden));
     return order.map((k, i) => {
       const h = body(k, d), off = hidden.has(k);
       if (!V.ed) return off || !h ? '' : `<section class="blk" data-b="${k}">${h}</section>`;
@@ -179,5 +223,5 @@ export function makeRender(V, opts = {}) {
     out.push(`<div class="rejoindre"><div style="flex:1 1 260px"><h2 class="h2" style="margin-bottom:6px">${t.status === 'complet' ? 'L’équipe est complète' : 'Envie de jouer avec nous ?'}</h2><div style="opacity:.92">${t.status === 'complet' ? 'Écris au club : il te propose une autre équipe ou une liste d’attente.' : 'Ta demande arrive directement au club.'}</div></div>${t.status === 'complet' ? '' : `<button class="btn jaune" data-a="form" data-k="essai" data-t="${t.id}">Venir faire un essai</button>`}<button class="btn contour" data-a="form" data-k="ecrire">Écrire au club</button></div>`);
     return out.filter(Boolean).map((h, i) => `<section class="blk" data-b="t${i}">${h}</section>`).join('');
   }
-  return { eur, feeRows, ic, hmOf, planning, teamsBlock, when, body, blocks, teamMatches, teamBlocks, gymColors, standBlock, rankTxt, ord };
+  return { eur, feeRows, ic, hmOf, planning, teamsBlock, when, body, blocks, teamMatches, teamBlocks, gymColors, standBlock, rankTxt, ord, upEvents, evOf, eventBlocks, evWhen };
 }

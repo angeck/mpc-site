@@ -82,7 +82,7 @@ export function teamPointer(tid) {
   if (e) return appelPage(e.id, false);
   return `<div class="card"><p class="empty">Aucun entraînement ni match à pointer pour l’instant.</p><button class="btn main" data-act="tsgo" data-id="${tid}" data-tab="planifier">${icon('calplus', 20)}Planifier un rendez-vous</button></div>`;
 }
-function planifierBody(tid) {
+export function planifierBody(tid) { // bêta 2.9.1 · n° 354 : aussi dans l'espace Président (onglet Rendez-vous d'une équipe)
   const list = S.events.filter((e) => evTeams(e).includes(tid) && !e.cancelled), fut = upcoming(list).slice(0, 40), sel = !!S.sel;
   let h = `<div class="btns"><button class="btn main" data-act="evnew" data-team="${tid}">${icon('plus', 20)}Nouveau rendez-vous</button>${fut.length ? `<button class="btn ghost small" data-act="selmode">${sel ? 'Annuler la sélection' : 'Sélectionner'}</button>` : ''}</div>`;
   if (sel) { const n = S.sel.size; h += `<div class="selbar"><div><span>${plural(n, 'rendez-vous sélectionné', 'rendez-vous sélectionnés')}</span><button class="btn small ${isArmed('sel') ? 'danger armed' : 'ghost'}" data-act="seldel" ${n ? '' : 'disabled'}>${isArmed('sel') ? 'Confirmer la suppression' : 'Supprimer'}</button></div></div>`; }
@@ -216,7 +216,7 @@ const ptabNow = () => { const t = S.ptab === 'qui' ? 'bureau' : S.ptab || 'ensem
 // N° 116 : les onglets du président au bas du bloc bleu de l'en-tête, juste sous les casquettes
 export function presidentTabs() {
   const t = ptabNow();
-  const vp = toValidate().length + (hooks.vitReqNew ? hooks.vitReqNew() : 0); // bêta 1.9.7 · n° 318 : + demandes de la vitrine
+  const vp = toValidate().length + (hooks.vitReqNew ? hooks.vitReqNew() : 0) + (hooks.attestCount ? hooks.attestCount() : 0); // bêta 1.9.7 · n° 318 : + demandes de la vitrine ; bêta 2.7.0 · n° 263 : + attestations demandées
   return `<nav class="ttabs" aria-label="${vpMode() ? 'Espace du vice-président' : 'Espace du président'}">${ptabsNow().map(([k, l]) => `<button data-act="ptab" data-v="${k}" ${t === k ? 'aria-current="page"' : ''}>${l}${k === 'demandes' && vp ? ` <span class="tn">${vp}</span>` : ''}</button>`).join('')}</nav>`;
 }
 hooks.presTabsHtml = () => presidentTabs(); // bêta 1.1.0 : bandeau de gauche dans la page d'une fonction (js/v515.js)
@@ -248,7 +248,7 @@ function quiView() {
     const cur = (S.desig || []).find((x) => x.resp === k);
     return `<div class="card"><b style="font-size:18px">${esc(l)}</b><span class="det">${esc(d)}</span>${field('ds' + k, cur ? 'Désigné' : noHolder(k) + ' (' + defaultHolder(k) + ')', `<select id="ds${k}" data-desig="${k}"><option value="">${esc(noHolder(k) + ' · ' + defaultHolder(k))}</option>${ad.map((u) => `<option value="${u}" ${cur?.user_id === u ? 'selected' : ''}>${esc(name(u))}</option>`).join('')}</select>`)}</div>`;
   }).join('');
-  h += `<button class="btn" data-act="fonctions">${icon('user', 20)}Fonctions du bureau (nommer, retirer, accès en plus)</button>` + rightsNote();
+  h += `<button class="btn" data-act="fonctions">${icon('user', 20)}Fonctions du bureau (nommer, retirer, accès en plus)</button>`; // bêta 2.9.0 · n° 353 : le dépliant « Ce que donne chaque fonction » est remplacé par « Qui fait quoi ? » (js/b290.js)
   return h;
 }
 // bêta 1.16.0 : Réglages du vice-président (fiche du club, blason et couleurs, contacts) ; le reste au président

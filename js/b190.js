@@ -6,9 +6,9 @@
 //   La page publique elle-même (et son mode édition ↑ ↓ / œil) est dans vitrine.html + js/vitrine.js.
 //   Admin › À traiter : vitrines sans blason (proposer une charte) et dates de rentrée.
 import { IS_PROD } from '../config.js';
-import { S, sb, esc, hooks, run, render, toast, ACTIONS, FORMS, CHANGES, armed, isArmed, isPresident, name, myFonctions, plural } from './core.js';
+import { S, sb, esc, hooks, run, render, toast, ACTIONS, FORMS, CHANGES, armed, isArmed, isPresident, name, myFonctions, plural, sportEx } from './core.js';
 import { icon, field } from './ui.js';
-import { BLOCKS, orderOf } from './vitrine_blocs.js';
+import { BLOCKS, orderOf, isManual } from './vitrine_blocs.js';
 
 const arr = (x) => (Array.isArray(x) ? x : []);
 const NEED = 'La base n’est pas encore à jour : lance le script beta_1_9_0.sql dans Supabase.';
@@ -24,13 +24,14 @@ async function loadVit(force) {
   S.vitClub = cid;
   const r = await sb.rpc('vitrine_get', { p_club: cid });
   if (S.clubId !== cid) return;
-  if (r.error) { S.vit = { error: /function|fonction|schema cache|does not exist/i.test(r.error.message || '') ? NEED : r.error.message }; return; }
+  if (r.error) { S.vit = { error: /function|fonction|schema cache|does not exist/i.test(r.error.message || '') ? NEED : r.error.message, at: Date.now() }; return; }   // bêta 2.9.0 · n° 350 : l'heure de l'erreur, pour la relire à la visite suivante
   S.vit = r.data;
   const q = await sb.from('vitrine_requests').select('*').eq('club_id', cid).order('created_at', { ascending: false }).limit(60);
   S.vitReq = q.error ? [] : q.data || []; S.vitReqClub = cid;
 }
 const vitNow = () => {
-  if (S.vitClub !== S.clubId || !S.vit) { if (!S.vitLoading) { S.vitLoading = true; loadVit(true).finally(() => { S.vitLoading = false; render(true); }); } return null; }
+  const stale = S.vit?.error && Date.now() - (S.vit.at || 0) > 4000;   // bêta 2.9.0 · n° 350 : une erreur n'est pas gardée
+  if (S.vitClub !== S.clubId || !S.vit || stale) { if (!S.vitLoading) { S.vitLoading = true; loadVit(true).finally(() => { S.vitLoading = false; render(true); }); } return null; }
   return S.vit;
 };
 const apply = (data) => { if (data && typeof data === 'object') S.vit = data; };
@@ -149,7 +150,7 @@ hooks.vitReqBlock = () => {
   return `<div class="sec" id="vitreqd"><h2>Demandes de la vitrine</h2><span class="pill wait">${nw.length}</span></div>${nw.map(reqOne).join('')}<p class="note">Une fois « Traitée », la demande quitte cette liste et reste 3 mois dans l’onglet Vitrine.${nw.some((r) => !mine(r)) ? ' Seules celles qui te sont adressées comptent dans la pastille.' : ''}</p>`;
 };
 function blocksCard(v) {
-  const hidden = new Set(arr(v.layout?.hidden)), order = orderOf(v.layout), lbl = Object.fromEntries(BLOCKS);
+  const hidden = new Set(arr(v.layout?.hidden)), order = orderOf(v.layout, (Array.isArray(v.events) ? v.events : []).some((e) => new Date(e.at) >= new Date(new Date().toDateString()))), lbl = Object.fromEntries(BLOCKS);
   return `<div class="sec"><h2>Ce qui se voit</h2></div><div class="card"><p class="note" style="margin:0">Pour changer l’ordre, touche « Éditer la page » : ↑ ↓ sur chaque bloc. Un bloc vide n’apparaît pas.</p>
     ${order.map((k) => `<label class="switch"><input type="checkbox" data-vitblk="${k}" ${hidden.has(k) ? '' : 'checked'}><span>${esc(lbl[k])}</span></label>`).join('')}</div>`;
 }
@@ -166,7 +167,7 @@ function textCard(v) {
   const c = S.vitForm || unparse(v.content || {});
   const ta = (id, k, lab, ph, rows = 3) => field(id, lab, `<textarea id="${id}" name="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(c[k])}</textarea>`);
   return `<div class="sec"><h2>Textes et infos</h2></div><form id="vittxt" class="card stack">
-    ${field('vtl', 'Phrase d’accueil (sous le nom du club)', `<input id="vtl" name="lead" maxlength="200" value="${esc(c.lead)}" placeholder="Ex. Le basket pour tout le monde, de 5 à 77 ans.">`)}
+    ${field('vtl', 'Phrase d’accueil (sous le nom du club)', `<input id="vtl" name="lead" maxlength="200" value="${esc(c.lead)}" placeholder="${sportEx('lead')}">`)}
     ${ta('vtp', 'presentation', 'Présentation du club', 'Qui vous êtes, l’esprit du club…', 4)}
     <div class="grid2">${field('vtf', 'Année de création', `<input id="vtf" name="founded" inputmode="numeric" maxlength="10" value="${esc(c.founded)}" placeholder="Ex. 1978">`)}${field('vtv', 'Valeurs (séparées par des virgules)', `<input id="vtv" name="values" maxlength="300" value="${esc(c.values)}" placeholder="Ex. Convivialité, Formation">`)}</div>
     <div class="kick">S’inscrire</div>
@@ -220,7 +221,7 @@ CHANGES.push(async (t) => {
   if (t.dataset.vitblk) {
     keepText(); const k = t.dataset.vitblk, h = new Set(arr(S.vit?.layout?.hidden));
     t.checked ? h.delete(k) : h.add(k);
-    if (!(await save({ layout: { order: orderOf(S.vit?.layout), hidden: [...h] } }, t.checked ? 'Bloc montré.' : 'Bloc caché.'))) t.checked = !t.checked;
+    if (!(await save({ layout: { order: isManual(S.vit?.layout) ? orderOf(S.vit?.layout) : [], hidden: [...h] } }, t.checked ? 'Bloc montré.' : 'Bloc caché.'))) t.checked = !t.checked;
     return true;
   }
   return false;

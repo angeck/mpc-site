@@ -43,10 +43,15 @@ import './js/b1110.js'; import './js/b1120.js'; import './js/b1130.js'; import '
 import './js/b193.js'; // bêta 1.9.3 : quotas (n° 308) et audience (n° 309) dans l'espace admin
 import { captureJoin } from './js/b192.js'; // bêta 1.9.2 : demandes de test dans l'espace admin, « S'inscrire » depuis la vitrine
 import { loadB210 } from './js/b210.js'; // bêta 2.1.0 : image, discussion, infos et stats par équipe d'un rendez-vous (chantier claude/78, n° 339 à 341)
+import './js/b270.js'; // bêta 2.7.0 : gymnases d'une équipe en entente (n° 349), devis, émetteur, version de la base et restauration d'un club dans l'espace admin (n° 202)
+import './js/b290.js'; // bêta 2.9.0 : n° 353, tableau « Qui fait quoi au bureau ? » ; n° 350 à 352 et 280 dans les modules qu'ils touchent
+import './js/b240.js'; // bêta 2.4.0 : comptes du club en direct, onglet « Comptes » du Trésorier (chantier claude/80, lot 1, n° 346)
+import './js/b230.js'; // bêta 2.3.0 : rendre public un rendez-vous et le partager (chantier claude/79, n° 345)
 import { loadB180 } from './js/b180.js'; // bêta 1.8.0 : n° 298 (e-mail de prêt), 300 (contact du coach), 296 (thèmes de fêtes) // bêta 1.7.0 : n° 292 (signaler un problème), 295 (contact du coach), 293 (prêt), 78 suites // bêta 1.1.0 : n° 244 (espace Président « pro », aperçu de chaque fonction au même modèle)
 import './js/v55.js'; // 5.5.0 : onboarding « Pour bien démarrer », FAQ (Aide), n° 164 justificatif d'adhésion
 import { validationReminders } from './js/v54.js'; // 5.4.0 : n° 201 (conversation avec un mineur), n° 84 (rattacher), transfert d'une convocation, n° 182
 import './js/v51.js'; // 5.1.0 : n° 189 (retour du téléphone), 190 (pastilles des rôles), 191 (demandes), 196 (bienvenue)
+import './js/b291.js'; // bêta 2.9.1 · n° 354 : une équipe touchée dans une liste du bureau s'ouvre dans l'espace d'où l'on vient (en dernier : il enveloppe des crochets des autres modules)
 import { unsubToken, unsubScreen, loadDevices } from './js/v410.js'; // 4.10.0 : n° 184 (appareils connus), n° 185 (désinscription)
 import { captureParentToken, acceptParentInvite } from './js/joueur.js'; // 5.3.0 : invitation du parent d'un joueur de 15 à 17 ans
 import { registerDevice, notMeToken, notMeScreen } from './js/v47.js'; // 4.7.0 : n° 147 et 44 // 4.4.0 : n° 114 (bandeau et onglets de chaque fonction, droits, exports, saison)
